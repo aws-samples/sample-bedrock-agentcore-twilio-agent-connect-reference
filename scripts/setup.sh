@@ -87,11 +87,25 @@ if command -v agentcore &> /dev/null; then
     info "  agentcore CLI: $AC_VER"
 else
     warn "  agentcore CLI not found. Installing v0.6.0..."
-    npm install -g @aws/agentcore@0.6.0 2>/dev/null
+    if ! npm install -g @aws/agentcore@0.6.0 2>/dev/null; then
+        # Global install failed — try user-level npm prefix (Cloud9, CloudShell, etc.)
+        warn "  Global npm install failed. Trying user-level install..."
+        mkdir -p ~/.npm-global
+        npm config set prefix ~/.npm-global
+        export PATH=~/.npm-global/bin:$PATH
+        # Persist PATH for future shell sessions
+        if ! grep -q 'npm-global' ~/.bashrc 2>/dev/null; then
+            echo 'export PATH=~/.npm-global/bin:$PATH' >> ~/.bashrc
+        fi
+        if ! grep -q 'npm-global' ~/.zshrc 2>/dev/null; then
+            echo 'export PATH=~/.npm-global/bin:$PATH' >> ~/.zshrc 2>/dev/null
+        fi
+        npm install -g @aws/agentcore@0.6.0 2>/dev/null
+    fi
     if command -v agentcore &> /dev/null; then
         info "  agentcore CLI installed: $(agentcore --version 2>/dev/null)"
     else
-        error "  agentcore CLI installation failed. Install: npm install -g @aws/agentcore@0.6.0"
+        error "  agentcore CLI installation failed. Install manually: npm install -g @aws/agentcore@0.6.0"
         PREREQ_OK=false
     fi
 fi
