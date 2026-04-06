@@ -1,0 +1,17 @@
+[project]
+name = "voice-concierge"
+version = "0.1.0"
+description = "SkyOwl Airlines voice concierge agent"
+requires-python = ">=3.12"
+dependencies = [
+    "strands-agents",
+    "strands-agents-tools",
+    "bedrock-agentcore",
+    "boto3",
+    "requests",
+    "twilio",
+    "mcp",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["."]

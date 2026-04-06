@@ -1,0 +1,50 @@
+[project]
+name = "twilio-tac-agentcore-reference"
+version = "0.1.0"
+description = "Reference architecture integrating Twilio Sierra (TAC, Maestro, Memora, CI, Insights) with AWS Bedrock AgentCore — SkyOwl Airlines demo"
+requires-python = ">=3.10"
+readme = "README.md"
+dependencies = [
+    "strands-agents",
+    "bedrock-agentcore",
+    "boto3",
+    "fastapi",
+    "uvicorn[standard]",
+    "websockets",
+    "python-dotenv",
+    "httpx",
+    "requests",
+    "twilio-agent-connect[server]",
+]
+
+[project.optional-dependencies]
+dev = [
+    "hypothesis",
+    "pytest",
+    "pytest-asyncio",
+    "ruff",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.metadata]
+allow-direct-references = true
+
+[tool.hatch.build.targets.wheel]
+packages = ["agents", "tac_server"]
+
+[tool.uv.sources]
+twilio-agent-connect = { git = "https://github.com/twilio/twilio-agent-connect-python.git" }
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "W", "F", "I"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"

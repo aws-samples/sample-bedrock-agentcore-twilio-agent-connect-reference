@@ -1,0 +1,18 @@
+# Docker build context excludes
+.env
+.env.example
+.venv/
+__pycache__/
+*.pyc
+node_modules/
+infra/
+agents/
+local_dev/
+scripts/
+tests/
+notes/
+*.md
+.git/
+.gitignore
+.dockerignore
+uv.lock

@@ -1,0 +1,12 @@
+[project]
+name = "refund-manager"
+version = "0.1.0"
+description = "SkyOwl Airlines refund manager agent"
+requires-python = ">=3.12"
+dependencies = [
+    "bedrock-agentcore",
+    "strands-agents",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["."]
