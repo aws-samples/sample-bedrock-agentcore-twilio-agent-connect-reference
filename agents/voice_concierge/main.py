@@ -96,13 +96,9 @@ async def websocket_handler(websocket, context):
                 memory_context = data.get("memoryContext")
                 if memory_context:
                     agent.system_prompt = SYSTEM_PROMPT + "\n\n" + memory_context
-                    counts = data.get("memoryCounts", {})
                     logger.info(
-                        "System prompt updated with Memora context: "
-                        f"{counts.get('observations', '?')} observations, "
-                        f"{counts.get('summaries', '?')} summaries"
+                        f"System prompt enriched with Memora context ({len(memory_context)} chars)"
                     )
-                    logger.info(f"  Memora preview: {memory_context[:500]}")
                 else:
                     agent.system_prompt = SYSTEM_PROMPT
 
