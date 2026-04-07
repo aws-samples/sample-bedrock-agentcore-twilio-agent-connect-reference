@@ -151,7 +151,7 @@ reads these via `TACConfig.from_env()`. No `TWILIO_ACCOUNT_SID` without the TAC 
 ## AgentCore CLI Conventions
 
 - **CLI version**: v0.6.0+ required. Config schema uses `"runtimes"` key.
-- **Agent naming**: Plain names (`voice_concierge`, `refund_manager`, `memory`).
+- **Agent naming**: Plain names (`voice_concierge`, `refund_manager`, `shared`).
   CDK prepends project name automatically → AWS runtime: `{PROJECT_NAME}_voice_concierge`.
 - **BYO pattern**: `agentcore add agent --type byo --code-location ../../agents/voice_concierge/`
   Path goes from `infra/{PROJECT_NAME}/` up to project root.

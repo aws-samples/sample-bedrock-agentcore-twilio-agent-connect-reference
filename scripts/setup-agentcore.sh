@@ -32,23 +32,64 @@ else
     exit 1
 fi
 
-PROJECT="${PROJECT_NAME:-SkyOwlTac}"
-REGION="${AWS_REGION:-us-east-1}"
-AC_DIR="$PROJECT_ROOT/infra/$PROJECT"
+# Validate required env vars (no fallback defaults — must be set in .env)
+if [ -z "${PROJECT_NAME:-}" ]; then
+    error "PROJECT_NAME not set in .env. Fill it in and run 'make setup' first."
+    exit 1
+fi
+if [ -z "${AWS_REGION:-}" ]; then
+    error "AWS_REGION not set in .env. Fill it in and run 'make setup' first."
+    exit 1
+fi
 
-# Check if agentcore project already exists
+AC_DIR="$PROJECT_ROOT/infra/$PROJECT_NAME"
+
+# Helper: inject environment variables into agentcore.json so deployed agents
+# have the correct runtime config (DynamoDB table names, region, log level).
+# Per agentcore-cli docs, envVars is the official mechanism for runtime env vars.
+# Ref: https://github.com/aws/agentcore-cli/blob/main/docs/configuration.md
+inject_env_vars() {
+    python3 -c "
+import json
+f = '$AC_DIR/agentcore/agentcore.json'
+d = json.load(open(f))
+env_vars = [
+    {'name': 'PROJECT_NAME', 'value': '$PROJECT_NAME'},
+    {'name': 'AWS_REGION', 'value': '$AWS_REGION'},
+    {'name': 'LOG_LEVEL', 'value': '${LOG_LEVEL:-INFO}'}
+]
+for runtime in d.get('runtimes', []):
+    runtime['envVars'] = env_vars
+json.dump(d, open(f, 'w'), indent=2)
+"
+    info "  Adjusted agentcore.json to inject runtime environment variables:"
+    info "    PROJECT_NAME=$PROJECT_NAME"
+    info "    AWS_REGION=$AWS_REGION"
+    info "    LOG_LEVEL=${LOG_LEVEL:-INFO}"
+}
+
+# Re-run path: if the agentcore project already exists, update env vars and
+# redeploy. This handles cases like: developer changes LOG_LEVEL in .env,
+# updates agent code, or re-runs after a failed deploy. Skips the create/add
+# steps since the project structure is already in place.
 if [ -d "$AC_DIR/agentcore" ]; then
-    info "AgentCore project already exists at infra/$PROJECT/"
-    info "Skipping create — running deploy only."
-    info "To recreate: rm -rf infra/$PROJECT/ && make setup-agentcore"
+    info "AgentCore project already exists at infra/$PROJECT_NAME/"
+    info "Skipping create — updating environment variables and redeploying."
+    info "To recreate from scratch: rm -rf infra/$PROJECT_NAME/ && make setup-agentcore"
+    echo ""
 
-    # Jump to deploy
+    inject_env_vars
+
     step "Deploying agents..."
     cd "$AC_DIR" && agentcore deploy -y
     info "Syncing ARNs to .env..."
     cd "$PROJECT_ROOT" && uv run python scripts/sync-agentcore-env.py
 
-    info ""
+    echo ""
+    info "Deployment status:"
+    cd "$AC_DIR" && agentcore status
+
+    echo ""
     info "AgentCore updated. ARNs synced to .env."
     exit 0
 fi
@@ -56,9 +97,9 @@ fi
 # =========================================================================
 # Step 1: Create AgentCore project
 # =========================================================================
-step "1/5 — Creating AgentCore project: $PROJECT..."
+step "1/5 — Creating AgentCore project: $PROJECT_NAME..."
 cd "$PROJECT_ROOT/infra"
-agentcore create --name "$PROJECT" --no-agent --skip-git --skip-python-setup --defaults
+agentcore create --name "$PROJECT_NAME" --no-agent --skip-git --skip-python-setup --defaults
 
 echo ""
 
@@ -95,34 +136,35 @@ echo ""
 # =========================================================================
 step "3/5 — Adding memory..."
 
-# Read memory strategy flags from .env
-ENABLE_STM="${ENABLE_AGENTCORE_MEMORY_STM:-true}"
-ENABLE_LTM="${ENABLE_AGENTCORE_MEMORY_LTM:-false}"
+ENABLE_STM="${ENABLE_AGENTCORE_MEMORY_STM:-false}"
+LTM_STRATEGIES=$(echo "${AGENTCORE_MEMORY_LTM_STRATEGIES:-}" | tr -d ' ')  # strip spaces
 
-STRATEGIES="SEMANTIC,SUMMARIZATION,USER_PREFERENCE"
-if [ "$ENABLE_LTM" = "true" ]; then
-    info "  Memory: STM + LTM strategies enabled"
+if [ "$ENABLE_STM" = "true" ]; then
+    if [ -n "$LTM_STRATEGIES" ]; then
+        info "  Memory: STM + LTM ($LTM_STRATEGIES)"
+        agentcore add memory --name "shared" --strategies "$LTM_STRATEGIES" --expiry 30
+    else
+        info "  Memory: STM only (no LTM strategies)"
+        agentcore add memory --name "shared" --expiry 30
+    fi
 else
-    info "  Memory: STM strategies enabled (LTM disabled)"
+    info "  Memory: disabled (ENABLE_AGENTCORE_MEMORY_STM=false)"
 fi
-
-agentcore add memory \
-    --name "memory" \
-    --strategies "$STRATEGIES" \
-    --expiry 30
 
 echo ""
 
 # =========================================================================
-# Step 4: Auto-fill aws-targets.json
+# Step 4: Configure deployment target and runtime environment
 # =========================================================================
-step "4/5 — Configuring deployment target..."
-ACCOUNT_ID=$(aws sts get-caller-identity --query Account --output text --region "$REGION")
+step "4/5 — Configuring deployment target and runtime environment..."
+ACCOUNT_ID=$(aws sts get-caller-identity --query Account --output text --region "$AWS_REGION")
 
-echo "[{\"name\":\"default\",\"account\":\"${ACCOUNT_ID}\",\"region\":\"${REGION}\"}]" \
+echo "[{\"name\":\"default\",\"account\":\"${ACCOUNT_ID}\",\"region\":\"${AWS_REGION}\"}]" \
     > "$AC_DIR/agentcore/aws-targets.json"
 
-info "  AWS Account: $ACCOUNT_ID, Region: $REGION"
+info "  AWS Account: $ACCOUNT_ID, Region: $AWS_REGION"
+
+inject_env_vars
 
 echo ""
 
@@ -146,6 +188,6 @@ echo ""
 info "AgentCore setup complete."
 info ""
 info "  Agent code:      agents/voice_concierge/, agents/refund_manager/"
-info "  AgentCore state: infra/$PROJECT/"
+info "  AgentCore state: infra/$PROJECT_NAME/"
 info ""
 info "Next: make setup-twilio-tac"

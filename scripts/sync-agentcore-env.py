@@ -116,7 +116,7 @@ def main() -> None:
         logger.warning(f"Agent '{rm_key}' not found in deployed state.")
 
     # Memory
-    mem_key = "memory"
+    mem_key = "shared"
     if mem_key in memories:
         mem = memories[mem_key]
         if mem.get("memoryId"):

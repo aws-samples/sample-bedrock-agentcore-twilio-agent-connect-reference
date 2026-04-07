@@ -49,7 +49,11 @@ else
     exit 1
 fi
 
-PROJECT="${PROJECT_NAME:-SkyOwlTac}"
+# Validate PROJECT_NAME
+if [ -z "${PROJECT_NAME:-}" ]; then
+    error "PROJECT_NAME not set in .env"
+    exit 1
+fi
 
 # Validate prerequisites
 if [ -z "${TWILIO_TAC_ACCOUNT_SID:-}" ] || [[ "$TWILIO_TAC_ACCOUNT_SID" == AC*xxx* ]]; then
@@ -72,7 +76,7 @@ fi
 PHONE_NUMBER="$TWILIO_TAC_PHONE_NUMBER"
 CI_WEBHOOK_URL="https://${TWILIO_TAC_VOICE_PUBLIC_DOMAIN}/ci-webhook"
 
-info "Setting up Twilio TAC resources for project: $PROJECT"
+info "Setting up Twilio TAC resources for project: $PROJECT_NAME"
 info "Phone number: $PHONE_NUMBER"
 echo ""
 
@@ -102,7 +106,7 @@ step "1/5 — Creating Twilio API Key for Memora runtime..."
 API_KEY_RESPONSE=$(curl -s -w "\n%{http_code}" -X POST \
     "https://api.twilio.com/2010-04-01/Accounts/${TWILIO_TAC_ACCOUNT_SID}/Keys.json" \
     -u "$TWILIO_TAC_ACCOUNT_SID:$TWILIO_TAC_AUTH_TOKEN" \
-    -d "FriendlyName=${PROJECT}-tac-memory")
+    -d "FriendlyName=${PROJECT_NAME}-tac-memory")
 
 API_KEY_HTTP_CODE=$(echo "$API_KEY_RESPONSE" | tail -1)
 API_KEY_BODY=$(echo "$API_KEY_RESPONSE" | sed '$d')
@@ -127,8 +131,8 @@ MEMORY_STORE_RESPONSE=$(curl -s -w "\n%{http_code}" -X POST \
     -u "$TWILIO_TAC_ACCOUNT_SID:$TWILIO_TAC_AUTH_TOKEN" \
     -H "Content-Type: application/json" \
     -d "{
-        \"displayName\": \"${PROJECT}Store\",
-        \"description\": \"Memory store for ${PROJECT} reference architecture\"
+        \"displayName\": \"${PROJECT_NAME}Store\",
+        \"description\": \"Memory store for ${PROJECT_NAME} reference architecture\"
     }")
 
 MEMORY_STORE_HTTP_CODE=$(echo "$MEMORY_STORE_RESPONSE" | tail -1)
@@ -191,8 +195,8 @@ INTEL_CONFIG_RESPONSE=$(curl -s -w "\n%{http_code}" -X POST \
     -u "$TWILIO_TAC_ACCOUNT_SID:$TWILIO_TAC_AUTH_TOKEN" \
     -H "Content-Type: application/json" \
     -d "{
-        \"displayName\": \"${PROJECT}-intelligence\",
-        \"description\": \"${PROJECT} — real-time sentiment and post-conversation summaries\",
+        \"displayName\": \"${PROJECT_NAME}-intelligence\",
+        \"description\": \"${PROJECT_NAME} — real-time sentiment and post-conversation summaries\",
         \"rules\": [
             {
                 \"displayName\": \"Real-time sentiment\",
@@ -237,8 +241,8 @@ CONV_CONFIG_RESPONSE=$(curl -s -w "\n%{http_code}" -X POST \
     -u "$TWILIO_TAC_ACCOUNT_SID:$TWILIO_TAC_AUTH_TOKEN" \
     -H "Content-Type: application/json" \
     -d "{
-        \"displayName\": \"${PROJECT}-maestro\",
-        \"description\": \"${PROJECT} conversation config — voice and SMS capture with CI\",
+        \"displayName\": \"${PROJECT_NAME}-maestro\",
+        \"description\": \"${PROJECT_NAME} conversation config — voice and SMS capture with CI\",
         \"conversationGroupingType\": \"GROUP_BY_PARTICIPANT_ADDRESSES\",
         \"memoryStoreId\": \"${MEMORY_STORE_ID}\",
         \"intelligenceConfigurationIds\": [\"${INTEL_CONFIG_ID}\"],

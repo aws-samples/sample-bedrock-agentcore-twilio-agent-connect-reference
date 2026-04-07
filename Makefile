@@ -90,17 +90,36 @@ prod-ngrok: ## PROD-ngrok: TAC server locally (port 8000) + ngrok + deployed age
 	fi
 	@bash -c '\
 		if ! command -v ngrok &>/dev/null; then \
-			echo "[INFO] ngrok not found. Attempting install via brew..."; \
+			echo "[INFO] ngrok not found. Attempting install..."; \
 			if command -v brew &>/dev/null; then \
 				brew install ngrok 2>/dev/null; \
 			fi; \
 			if ! command -v ngrok &>/dev/null; then \
-				echo "[ERROR] ngrok not installed. Install manually: https://ngrok.com/download"; \
+				echo "[INFO] Trying binary download for Linux..."; \
+				curl -s https://bin.equinox.io/c/bNyj1mQVY4c/ngrok-v3-stable-linux-amd64.tgz -o /tmp/ngrok.tgz && \
+				(sudo tar xzf /tmp/ngrok.tgz -C /usr/local/bin 2>/dev/null || \
+				 (mkdir -p $$HOME/.local/bin && tar xzf /tmp/ngrok.tgz -C $$HOME/.local/bin && export PATH=$$HOME/.local/bin:$$PATH)); \
+				rm -f /tmp/ngrok.tgz; \
+			fi; \
+			if ! command -v ngrok &>/dev/null; then \
+				echo "[ERROR] ngrok installation failed."; \
+				echo "[ERROR] Install manually: https://ngrok.com/download"; \
+				echo ""; \
+				echo "[INFO] After installing ngrok, authenticate it:"; \
+				echo "[INFO]   ngrok config add-authtoken <your-token>"; \
+				echo "[INFO]   Get your token at: https://dashboard.ngrok.com/get-started/your-authtoken"; \
 				exit 1; \
 			fi; \
+			echo "[INFO] ngrok installed."; \
+			echo ""; \
+			echo "[INFO] If not already authenticated, run:"; \
+			echo "[INFO]   ngrok config add-authtoken <your-token>"; \
+			echo "[INFO]   Get your token at: https://dashboard.ngrok.com/get-started/your-authtoken"; \
+			echo ""; \
 		fi; \
 		echo "[INFO] Starting PROD-ngrok flow..."; \
-		echo "[INFO] Starting ngrok..."; \
+		echo ""; \
+		echo "[INFO] Starting ngrok tunnel on port 8000..."; \
 		ngrok http 8000 --log=stdout > /tmp/ngrok.log 2>&1 & \
 		NGROK_PID=$$!; \
 		trap "kill $$NGROK_PID 2>/dev/null; echo; echo \"[INFO] ngrok + TAC server stopped.\"" EXIT INT TERM; \
@@ -108,12 +127,22 @@ prod-ngrok: ## PROD-ngrok: TAC server locally (port 8000) + ngrok + deployed age
 		NGROK_URL=$$(curl -s http://localhost:4040/api/tunnels 2>/dev/null | python3 -c "import sys,json; tunnels=json.load(sys.stdin).get(\"tunnels\",[]); print(tunnels[0][\"public_url\"].replace(\"https://\",\"\") if tunnels else \"\")" 2>/dev/null); \
 		if [ -z "$$NGROK_URL" ]; then \
 			echo "[ERROR] Could not get ngrok URL. Is ngrok authenticated?"; \
+			echo ""; \
 			echo "[INFO] Run: ngrok config add-authtoken <your-token>"; \
+			echo "[INFO] Get your token at: https://dashboard.ngrok.com/get-started/your-authtoken"; \
 			exit 1; \
 		fi; \
 		echo "[INFO] ngrok URL: https://$$NGROK_URL"; \
-		echo "[INFO] TAC Server: http://localhost:8000 → https://$$NGROK_URL"; \
-		echo "[INFO] Configure this domain in Twilio for ConversationRelay callbacks."; \
+		echo ""; \
+		echo "[INFO] Starting TAC server on http://0.0.0.0:8000..."; \
+		echo "[INFO] Domain override: $$NGROK_URL"; \
+		echo ""; \
+		echo ""; \
+		echo "[INFO] ========== Next Steps =========="; \
+		echo "[INFO] 1. Configure Twilio Voice URL:"; \
+		echo "[INFO]      https://$$NGROK_URL/twiml"; \
+		echo "[INFO] 2. Make a phone call to your Twilio number"; \
+		echo "[INFO] ================================"; \
 		echo ""; \
 		echo "[INFO] Press Ctrl+C to stop ngrok + TAC server."; \
 		echo ""; \
@@ -224,21 +253,21 @@ help: ## Show all targets with workflow guidance
 	@printf "Twilio TAC + AgentCore Reference Architecture\n"
 	@printf "\n"
 	@printf "  Setup (run once, in order):\n"
-	@printf "    \033[36msetup\033[0m                Check prerequisites, configure .env, install dependencies\n"
-	@printf "    \033[36msetup-agentcore\033[0m      Create AgentCore project, deploy agents, sync ARNs\n"
-	@printf "    \033[36msetup-twilio-tac\033[0m      Create Twilio resources (Memory + CI + Maestro)\n"
-	@printf "    \033[36mdeploy-application\033[0m    DynamoDB tables + IAM policies + seed test data\n"
+	@printf "    \033[36m%-20s\033[0m %s\n" "setup"                "Check prerequisites, configure .env, install dependencies"
+	@printf "    \033[36m%-20s\033[0m %s\n" "setup-agentcore"      "Create AgentCore project, deploy agents, sync ARNs"
+	@printf "    \033[36m%-20s\033[0m %s\n" "setup-twilio-tac"     "Create Twilio resources (Memory + CI + Maestro)"
+	@printf "    \033[36m%-20s\033[0m %s\n" "deploy-application"   "DynamoDB tables + IAM policies + seed test data"
 	@printf "\n"
 	@printf "  Run (choose one or any/all options):\n"
-	@printf "    \033[36mdev-all\033[0m              DEV-local: agent + TAC server locally (port 8010) + test client\n"
-	@printf "    \033[36mprod-ngrok\033[0m           PROD-ngrok: TAC server locally (port 8000) + ngrok + deployed agents\n"
-	@printf "    \033[36mprod\033[0m                 PROD: full production deploy (runs deploy-image + deploy-custom-domain)\n"
+	@printf "    \033[36m%-20s\033[0m %s\n" "dev-all"              "DEV-local: agent + TAC server locally (port 8010) + test client"
+	@printf "    \033[36m%-20s\033[0m %s\n" "prod-ngrok"           "PROD-ngrok: TAC server locally (port 8000) + ngrok + deployed agents"
+	@printf "    \033[36m%-20s\033[0m %s\n" "prod"                 "PROD: full production deploy (runs deploy-image + deploy-custom-domain)"
 	@printf "\n"
 	@printf "  Utilities:\n"
-	@printf "    \033[36mdeploy-image\033[0m          Build + push Docker image to ECR (creates ECR on first run)\n"
-	@printf "    \033[36mdeploy-custom-domain\033[0m  Deploy ECS + ALB + Route53 (requires hosted zone in .env)\n"
-	@printf "    \033[36mdestroy\033[0m              Tear down all AWS resources\n"
-	@printf "    \033[36mhelp\033[0m                 Show this help\n"
+	@printf "    \033[36m%-20s\033[0m %s\n" "deploy-image"         "Build + push Docker image to ECR (creates ECR on first run)"
+	@printf "    \033[36m%-20s\033[0m %s\n" "deploy-custom-domain" "Deploy ECS + ALB + Route53 (requires hosted zone in .env)"
+	@printf "    \033[36m%-20s\033[0m %s\n" "destroy"              "Tear down all AWS resources"
+	@printf "    \033[36m%-20s\033[0m %s\n" "help"                 "Show this help"
 	@printf "\n"
 	@printf "  Note: dev-all, prod-ngrok, and prod are independent ways to run the project.\n"
 	@printf "  Flows: DEV-local | PROD-ngrok | PROD — see README.md\n"

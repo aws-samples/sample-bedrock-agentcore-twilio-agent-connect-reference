@@ -30,17 +30,35 @@ else
     exit 1
 fi
 
-PROJECT="${PROJECT_NAME:-SkyOwlTac}"
-REGION="${AWS_REGION:-us-east-1}"
-ACCOUNT_ID=$(aws sts get-caller-identity --query Account --output text --region "$REGION")
+# ---------------------------------------------------------------------------
+# Validate required env vars
+# ---------------------------------------------------------------------------
+if [ -z "${PROJECT_NAME:-}" ]; then
+    echo "[ERROR] PROJECT_NAME not set in .env."
+    exit 1
+fi
+if [ -z "${AWS_REGION:-}" ]; then
+    echo "[ERROR] AWS_REGION not set in .env."
+    exit 1
+fi
 
-# Derive resource names from PROJECT_NAME (must match CDK stack names)
-ECR_REPO="${PROJECT,,}-tac-server"          # lowercase
-CLUSTER_NAME="${PROJECT}-tac-cluster"
-SERVICE_NAME="${PROJECT}-tac-server"
-ECR_URI="${ACCOUNT_ID}.dkr.ecr.${REGION}.amazonaws.com/${ECR_REPO}"
+# ---------------------------------------------------------------------------
+# Check container runtime (Docker or Finch) — required for this script
+# ---------------------------------------------------------------------------
+if command -v finch &> /dev/null; then
+    CMD="finch"
+elif command -v docker &> /dev/null; then
+    CMD="docker"
+else
+    echo "[ERROR] Neither Docker nor Finch found."
+    echo "[ERROR] Install Docker: https://docker.com"
+    echo "[ERROR] Or install Finch: https://github.com/runfinch/finch"
+    exit 1
+fi
 
-# Check prerequisites
+# ---------------------------------------------------------------------------
+# Check build prerequisites
+# ---------------------------------------------------------------------------
 if [ ! -d "$PROJECT_ROOT/wheels" ] || [ -z "$(ls "$PROJECT_ROOT/wheels"/*.whl 2>/dev/null)" ]; then
     echo "[ERROR] wheels/ directory is empty. Run 'scripts/build-wheels.sh' first."
     exit 1
@@ -50,15 +68,14 @@ if [ ! -f "$PROJECT_ROOT/requirements.txt" ]; then
     exit 1
 fi
 
-# Detect container runtime
-if command -v finch &> /dev/null; then
-    CMD="finch"
-elif command -v docker &> /dev/null; then
-    CMD="docker"
-else
-    echo "[ERROR] Neither finch nor docker found."
-    exit 1
-fi
+# ---------------------------------------------------------------------------
+# Derive resource names from PROJECT_NAME (must match CDK stack names)
+# ---------------------------------------------------------------------------
+ACCOUNT_ID=$(aws sts get-caller-identity --query Account --output text --region "$AWS_REGION")
+ECR_REPO="$(echo "$PROJECT_NAME" | tr '[:upper:]' '[:lower:]')-tac-server"
+CLUSTER_NAME="${PROJECT_NAME}-tac-cluster"
+SERVICE_NAME="${PROJECT_NAME}-tac-server"
+ECR_URI="${ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com/${ECR_REPO}"
 
 echo "[1/4] Building Docker image (linux/amd64)..."
 echo "       Runtime: $CMD"
@@ -68,8 +85,8 @@ $CMD build --platform linux/amd64 -t "${ECR_REPO}:latest" \
 
 echo ""
 echo "[2/4] Authenticating to ECR..."
-aws ecr get-login-password --region "$REGION" \
-    | $CMD login --username AWS --password-stdin "${ACCOUNT_ID}.dkr.ecr.${REGION}.amazonaws.com"
+aws ecr get-login-password --region "$AWS_REGION" \
+    | $CMD login --username AWS --password-stdin "${ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com"
 
 echo ""
 echo "[3/4] Pushing image to ECR..."
@@ -80,14 +97,14 @@ echo ""
 echo "[4/4] Updating ECS service..."
 # Only update ECS if the Custom Domain stack is deployed
 if aws ecs describe-services --cluster "$CLUSTER_NAME" --services "$SERVICE_NAME" \
-    --region "$REGION" --query 'services[?status==`ACTIVE`].serviceName' \
+    --region "$AWS_REGION" --query 'services[?status==`ACTIVE`].serviceName' \
     --output text 2>/dev/null | grep -q "$SERVICE_NAME"; then
 
     aws ecs update-service \
         --cluster "$CLUSTER_NAME" \
         --service "$SERVICE_NAME" \
         --force-new-deployment \
-        --region "$REGION" \
+        --region "$AWS_REGION" \
         --no-cli-pager > /dev/null
 
     echo "       ECS redeployment triggered."
