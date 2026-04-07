@@ -247,13 +247,18 @@ async def handle_message_ready(
                 )
 
         # Send to agent — Protocol: voice_concierge/main.py websocket_handler
+        # Send to agent
+        send_start = time.time()
         await agent_ws.send(json.dumps(agent_msg))
+        logger.info(f"Agent prompt sent: {(time.time() - send_start) * 1000:.0f}ms")
 
         # Stream response tokens back through VoiceChannel.
         # Tool events (tool_start, tool_result) are logged but not
         # yielded — ConversationRelay only understands text tokens.
         async def stream_from_agent() -> AsyncGenerator[str, None]:
             """Yield text tokens from the agent WebSocket."""
+            first_token_logged = False
+            tool_start_times: dict[str, float] = {}
             try:
                 async for message in agent_ws:
                     data = json.loads(message)
@@ -262,13 +267,31 @@ async def handle_message_ready(
                     if msg_type == "text":
                         token = data.get("token", "")
                         if token:
+                            if not first_token_logged:
+                                ttft_ms = (time.time() - request_start) * 1000
+                                logger.info(
+                                    f"Time-to-first-token (TTFT): {ttft_ms:.0f}ms (conv_id={conv_id})"
+                                )
+                                first_token_logged = True
                             yield token
                         if data.get("last", False):
+                            stream_ms = (time.time() - request_start) * 1000
+                            logger.info(
+                                f"Agent stream complete: {stream_ms:.0f}ms (conv_id={conv_id})"
+                            )
                             break
                     elif msg_type == "tool_start":
-                        logger.info(f"Tool call: {data.get('tool')} (conv_id={conv_id})")
+                        tool_name = data.get("tool", "unknown")
+                        tool_start_times[tool_name] = time.time()
+                        logger.info(f"Tool call: {tool_name} (conv_id={conv_id})")
                     elif msg_type == "tool_result":
-                        logger.info(f"Tool result: status={data.get('status')} (conv_id={conv_id})")
+                        tool_name = data.get("tool", "unknown")
+                        tool_ms = (
+                            time.time() - tool_start_times.pop(tool_name, time.time())
+                        ) * 1000
+                        logger.info(
+                            f"Tool result: {tool_name} status={data.get('status')} ({tool_ms:.0f}ms) (conv_id={conv_id})"
+                        )
             except websockets.exceptions.ConnectionClosed:
                 logger.warning(f"Agent WebSocket closed mid-stream: session_id={session_id}")
                 agent_connections.pop(session_id, None)
@@ -276,7 +299,11 @@ async def handle_message_ready(
                 logger.error(f"Error streaming from agent: {e}")
                 yield "I'm sorry, something went wrong."
 
+        relay_start = time.time()
         await voice_channel.send_response(conv_id, stream_from_agent(), role="assistant")
+        logger.info(
+            f"Response relayed to Twilio: {(time.time() - relay_start) * 1000:.0f}ms (conv_id={conv_id})"
+        )
 
     except websockets.exceptions.ConnectionClosed:
         logger.warning(f"Agent WebSocket closed, removing: session_id={session_id}")
@@ -405,6 +432,7 @@ async def post_twiml(request: Request) -> Response:
     ws_scheme = "wss" if _secure else "ws"
     http_scheme = "https" if _secure else "http"
 
+    twiml_start = time.time()
     twiml = await voice_channel.handle_incoming_call(
         to_number=to_number,
         from_number=from_number,
@@ -415,8 +443,9 @@ async def post_twiml(request: Request) -> Response:
         },
         call_sid=call_sid,
     )
+    twiml_ms = (time.time() - twiml_start) * 1000
 
-    logger.info(f"TwiML generated: from={from_number}, call_sid={call_sid}")
+    logger.info(f"TwiML generated: from={from_number}, call_sid={call_sid} ({twiml_ms:.0f}ms)")
     return Response(content=twiml, media_type="application/xml")
 
 
