@@ -28,7 +28,7 @@ from starlette.websockets import WebSocketDisconnect
 from local_tools import lookup_reservation, lookup_available_seats, change_seat
 from prompts import SYSTEM_PROMPT
 
-logging.basicConfig(level=os.environ.get("LOG_LEVEL", "INFO"))
+logging.basicConfig(level=os.environ.get("LOG_LEVEL", "INFO"), format="%(asctime)s - %(name)s - %(levelname)s - %(message)s")
 logger = logging.getLogger(__name__)
 
 # ---------------------------------------------------------------------------

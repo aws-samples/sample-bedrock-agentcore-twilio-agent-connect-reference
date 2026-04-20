@@ -99,7 +99,15 @@ fi
 # =========================================================================
 step "1/5 — Creating AgentCore project: $PROJECT_NAME..."
 cd "$PROJECT_ROOT/infra"
-agentcore create --name "$PROJECT_NAME" --no-agent --skip-git --skip-python-setup --defaults
+agentcore create --name "$PROJECT_NAME" --no-agent --skip-git --skip-python-setup --defaults || true
+
+# Fix CDK version — agentcore-cli may generate an outdated aws-cdk-lib version
+# that's incompatible with @aws/agentcore-cdk peer dependency. Update and re-install.
+if [ -f "$AC_DIR/agentcore/cdk/package.json" ] && ! [ -x "$AC_DIR/agentcore/cdk/node_modules/.bin/tsc" ]; then
+    info "Fixing CDK dependency version and running npm install..."
+    sed -i.bak 's/"aws-cdk-lib": "2\.[0-9]*\.[0-9]*"/"aws-cdk-lib": "^2.248.0"/' "$AC_DIR/agentcore/cdk/package.json" && rm -f "$AC_DIR/agentcore/cdk/package.json.bak"
+    (cd "$AC_DIR/agentcore/cdk" && rm -rf node_modules && npm install --silent)
+fi
 
 echo ""
 

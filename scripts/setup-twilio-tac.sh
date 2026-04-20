@@ -12,10 +12,10 @@
 # when Memora identifies the caller by phone number.
 #
 # On success, auto-updates .env with:
-#   TWILIO_TAC_MEMORY_API_KEY, TWILIO_TAC_MEMORY_API_TOKEN
+#   TWILIO_TAC_API_KEY, TWILIO_TAC_API_TOKEN
 #   TWILIO_TAC_MEMORY_STORE_ID
 #   TWILIO_TAC_CI_CONFIGURATION_ID
-#   TWILIO_TAC_CONVERSATION_SERVICE_SID
+#   TWILIO_TAC_CONVERSATION_CONFIGURATION_ID
 #
 # Usage:
 #   ./scripts/setup-twilio-tac.sh
@@ -93,11 +93,11 @@ update_env() {
 }
 
 # ---------------------------------------------------------------------------
-# Step 1: Create Twilio API Key (for Memora runtime auth)
+# Step 1: Create Twilio API Key (for TAC SDK runtime auth)
 #
-# The TAC SDK uses API Key (SK...) + Secret for runtime memory operations.
-# TACConfig.from_env() reads TWILIO_TAC_MEMORY_API_KEY + TOKEN.
-# This is separate from the SK... API Key used by TAC SDK for runtime memory.
+# The TAC SDK uses API Key (SK...) + Secret for runtime operations.
+# TACConfig.from_env() reads TWILIO_TAC_API_KEY + TWILIO_TAC_API_TOKEN.
+# This is separate from the Account SID / Auth Token.
 #
 # Reference: https://www.twilio.com/docs/iam/api-keys
 # ---------------------------------------------------------------------------
@@ -275,11 +275,11 @@ fi
 # ---------------------------------------------------------------------------
 # Update .env with all created resource IDs
 # ---------------------------------------------------------------------------
-update_env "TWILIO_TAC_MEMORY_API_KEY" "$API_KEY_SID"
-update_env "TWILIO_TAC_MEMORY_API_TOKEN" "$API_KEY_SECRET"
+update_env "TWILIO_TAC_API_KEY" "$API_KEY_SID"
+update_env "TWILIO_TAC_API_TOKEN" "$API_KEY_SECRET"
 update_env "TWILIO_TAC_MEMORY_STORE_ID" "$MEMORY_STORE_ID"
 update_env "TWILIO_TAC_CI_CONFIGURATION_ID" "$INTEL_CONFIG_ID"
-update_env "TWILIO_TAC_CONVERSATION_SERVICE_SID" "$CONV_CONFIG_ID"
+update_env "TWILIO_TAC_CONVERSATION_CONFIGURATION_ID" "$CONV_CONFIG_ID"
 
 echo ""
 info "Twilio TAC setup complete."

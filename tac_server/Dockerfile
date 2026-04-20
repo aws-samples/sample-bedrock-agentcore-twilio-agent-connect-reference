@@ -45,6 +45,9 @@ ENV PYTHONUNBUFFERED=1 \
 
 EXPOSE 8000
 
+# ALB health check on /health — required for ECS Fargate deployments.
+# The /health endpoint is added in main.py via _create_app() since
+# TACFastAPIServer does not include one natively.
 HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
     CMD curl -f http://localhost:8000/health || exit 1
 

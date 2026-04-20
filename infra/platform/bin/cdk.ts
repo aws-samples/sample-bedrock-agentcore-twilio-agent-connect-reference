@@ -3,21 +3,17 @@
  * CDK app entry point — SkyOwl Airlines platform infrastructure.
  *
  * Reads configuration from the root .env file (via dotenv) and creates:
- *   1. {PROJECT_NAME}-Data          — DynamoDB tables + IAM policies
- *   2. {PROJECT_NAME}-Container     — ECR repository
- *   3. {PROJECT_NAME}-CustomDomain  — ECS + ALB + Route53 + ACM (optional)
+ *   1. {PROJECT_NAME}-Data                 — DynamoDB tables + IAM policies
+ *   2. {PROJECT_NAME}-ServerCloudFront     — ECS + HTTP ALB + CloudFront + TAC server + Dashboard
+ *   3. {PROJECT_NAME}-ServerCustomDomain   — ECS + HTTPS ALB + Route53 + ACM + TAC server + Dashboard
  *
- * Stacks are deployed independently via Makefile targets:
- *   make deploy-application   → deploys Data stack
- *   make deploy-image         → deploys Container stack + builds/pushes Docker
- *   make deploy-custom-domain → deploys CustomDomain stack
+ * Stacks 2 and 3 are independent and can coexist simultaneously.
+ * Stack 3 is only created when domain config (HOSTED_ZONE_*, CUSTOM_DOMAIN_SUBDOMAIN) is present.
  *
- * Usage:
- *   npx cdk synth                                 — preview all stacks
- *   npx cdk deploy {PROJECT_NAME}-Data            — deploy DynamoDB + IAM
- *   npx cdk deploy {PROJECT_NAME}-Container       — deploy ECR repo
- *   npx cdk deploy {PROJECT_NAME}-CustomDomain    — deploy ECS + ALB
- *   npx cdk destroy --all                         — tear down everything
+ * Deployed via Makefile targets:
+ *   make setup-aws           → deploys Data stack
+ *   make run-cloudfront      → deploys ServerCloudFront stack
+ *   make run-custom-domain   → deploys ServerCustomDomain stack
  */
 
 import "source-map-support/register";
@@ -25,19 +21,19 @@ import * as path from "path";
 import * as dotenv from "dotenv";
 import * as cdk from "aws-cdk-lib";
 import { DataStack } from "../lib/data-stack";
-import { ContainerStack } from "../lib/container-stack";
-import { CustomDomainStack } from "../lib/custom-domain-stack";
+import { ServerCloudFrontStack } from "../lib/server-cloudfront-stack";
+import { ServerCustomDomainStack } from "../lib/server-custom-domain-stack";
 
 // ---------------------------------------------------------------------------
-// Load .env from project root (three levels up: bin/ → platform/ → infra/ → root)
+// Load .env from project root
 // ---------------------------------------------------------------------------
 const envPath = path.resolve(__dirname, "../../../.env");
 const envConfig = dotenv.config({ path: envPath }).parsed || {};
 
 const projectName = envConfig.PROJECT_NAME || "SkyOwlTac";
 const region = envConfig.AWS_REGION || "us-east-1";
+const ecrRepoName = `${projectName.toLowerCase()}-repo`;
 
-// Auto-detect account from CDK environment (falls back to CLI default)
 const app = new cdk.App();
 const env: cdk.Environment = {
   account: process.env.CDK_DEFAULT_ACCOUNT,
@@ -45,8 +41,40 @@ const env: cdk.Environment = {
 };
 
 // ---------------------------------------------------------------------------
+// Collect container environment variables
+// ---------------------------------------------------------------------------
+
+// TAC server env: all TWILIO_* + runtime ARNs + memory ID
+const tacServerEnv: Record<string, string> = {};
+for (const [key, value] of Object.entries(envConfig)) {
+  if (
+    key.startsWith("TWILIO_") ||
+    key === "VOICE_CONCIERGE_RUNTIME_ARN" ||
+    key === "AGENTCORE_MEMORY_ID"
+  ) {
+    tacServerEnv[key] = value;
+  }
+}
+
+// Dashboard env: filtered subset (no auth token, no account SID)
+const dashboardKeys = [
+  "PROJECT_NAME",
+  "TWILIO_TAC_PHONE_NUMBER",
+  "TWILIO_TAC_CONVERSATION_CONFIGURATION_ID",
+  "TWILIO_TAC_API_KEY",
+  "TWILIO_TAC_API_TOKEN",
+  "TWILIO_TAC_MEMORY_STORE_ID",
+  "VOICE_CONCIERGE_RUNTIME_ARN",
+  "LOG_LEVEL",
+];
+const dashboardEnv: Record<string, string> = {};
+for (const key of dashboardKeys) {
+  if (envConfig[key]) dashboardEnv[key] = envConfig[key];
+}
+
+// ---------------------------------------------------------------------------
 // Stack 1: Data — DynamoDB tables + IAM policies for agent roles
-// Deployed by: make deploy-application
+// Deployed by: make setup-aws
 // ---------------------------------------------------------------------------
 new DataStack(app, `${projectName}-Data`, {
   env,
@@ -56,52 +84,42 @@ new DataStack(app, `${projectName}-Data`, {
 });
 
 // ---------------------------------------------------------------------------
-// Stack 2: Container — ECR repository for TAC server Docker images
-// Deployed by: make deploy-image (first run)
+// Stack 2: ServerCloudFront — ECS + HTTP ALB + CloudFront
+// Deployed by: make run-cloudfront
+// Self-contained: one deploy creates everything including CloudFront.
+// CloudFormation resolves the CF domain via Fn::GetAtt — no two-pass needed.
 // ---------------------------------------------------------------------------
-const containerStack = new ContainerStack(app, `${projectName}-Container`, {
+new ServerCloudFrontStack(app, `${projectName}-ServerCloudFront`, {
   env,
-  description: `${projectName} — ECR repository`,
+  description: `${projectName} — ECS + ALB + CloudFront + TAC server + Dashboard`,
   projectName,
+  ecrRepoName,
+  tacServerEnv,
+  dashboardEnv,
 });
 
 // ---------------------------------------------------------------------------
-// Stack 3: Custom Domain — ECS + ALB + Route53 + ACM (optional)
-// Deployed by: make deploy-custom-domain or make prod
-// Only created when HOSTED_ZONE_ID and HOSTED_ZONE_NAME are set in .env.
+// Stack 3: ServerCustomDomain — ECS + HTTPS ALB + Route53 + ACM
+// Deployed by: make run-custom-domain
+// Only created when domain config is present in .env Section 2.
+// Self-contained: one deploy creates everything.
 // ---------------------------------------------------------------------------
-const domainName = envConfig.TWILIO_TAC_VOICE_PUBLIC_DOMAIN;
 const hostedZoneId = envConfig.HOSTED_ZONE_ID;
 const hostedZoneName = envConfig.HOSTED_ZONE_NAME;
-const enableCustomDomain = !!(hostedZoneId && hostedZoneName && domainName);
+const customDomainSubdomain = envConfig.CUSTOM_DOMAIN_SUBDOMAIN;
 
-if (enableCustomDomain) {
-  // Collect TWILIO_* and runtime ARN env vars for ECS container
-  const containerEnv: Record<string, string> = {};
-  for (const [key, value] of Object.entries(envConfig)) {
-    if (
-      key.startsWith("TWILIO_") ||
-      key === "VOICE_CONCIERGE_RUNTIME_ARN" ||
-      key === "AGENTCORE_MEMORY_ID"
-    ) {
-      containerEnv[key] = value;
-    }
-  }
+if (hostedZoneId && hostedZoneName && customDomainSubdomain) {
+  const fullDomain = `${customDomainSubdomain}.${hostedZoneName}`;
 
-  const customDomainStack = new CustomDomainStack(
-    app,
-    `${projectName}-CustomDomain`,
-    {
-      env,
-      description: `${projectName} — ECS Fargate + ALB + Route53 + ACM`,
-      projectName,
-      ecrRepoName: containerStack.ecrRepoName,
-      domainName,
-      hostedZoneId,
-      hostedZoneName,
-      containerEnv,
-    }
-  );
-
-  customDomainStack.addDependency(containerStack);
+  new ServerCustomDomainStack(app, `${projectName}-ServerCustomDomain`, {
+    env,
+    description: `${projectName} — ECS + ALB + Route53 + ACM + TAC server + Dashboard`,
+    projectName,
+    ecrRepoName,
+    tacServerEnv,
+    dashboardEnv,
+    domainName: fullDomain,
+    hostedZoneId,
+    hostedZoneName,
+  });
 }

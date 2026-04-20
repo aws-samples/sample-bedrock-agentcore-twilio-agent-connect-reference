@@ -14,7 +14,9 @@ dependencies = [
     "python-dotenv",
     "httpx",
     "requests",
-    "twilio-agent-connect[server]",
+    "tac-aws[agentcore,server]",
+    # twilio-agent-connect[server] is now pulled transitively by tac-aws.
+    # tac-aws pins a specific TAC commit; see [tool.uv.sources] for git sources.
 ]
 
 [project.optional-dependencies]
@@ -36,7 +38,8 @@ allow-direct-references = true
 packages = ["agents", "tac_server"]
 
 [tool.uv.sources]
-twilio-agent-connect = { git = "https://github.com/twilio/twilio-agent-connect-python.git" }
+tac-aws = { git = "https://github.com/twilio-innovation/aws-twilio-agent-connect-python.git" }
+twilio-agent-connect = { git = "https://github.com/twilio-innovation/twilio-agent-connect-python.git" }
 
 [tool.ruff]
 line-length = 100

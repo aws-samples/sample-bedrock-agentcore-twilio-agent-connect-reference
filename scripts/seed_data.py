@@ -33,18 +33,18 @@ FLIGHTS_TABLE = f"{PROJECT}Flights"
 # All 3 passengers are on the DELAYED OWL-101 (SFO → JFK, May 15).
 # OWL-202 is the same route the following week (May 22) — rebooking option.
 #
-# Richard Hendricks (platinum, +1234567890) — test client caller, Memora match
-# Monica Hall (gold) — eligible for changes
-# Erlich Bachman (guest) — limited options
+# Jane Smith (platinum) — test client caller, Memora match
+# Alice Williams (gold) — eligible for changes
+# Bob Johnson (guest) — limited options
 # ---------------------------------------------------------------------------
 
 RESERVATIONS = [
     {
-        "confirmation_code": "SKY111",
-        "first_name": "Richard",
-        "last_name": "Hendricks",
-        "email": "richard@piedpiper.com",
-        "phone_number": "+1234567890",
+        "confirmation_code": "ABC123",
+        "first_name": "Jane",
+        "last_name": "Smith",
+        "email": "jane.smith@example.com",
+        "phone_number": "+15551234567",
         "flight_number": "OWL-101",
         "departure": "SFO",
         "arrival": "JFK",
@@ -54,11 +54,11 @@ RESERVATIONS = [
         "loyalty_status": "platinum",
     },
     {
-        "confirmation_code": "SKY222",
-        "first_name": "Monica",
-        "last_name": "Hall",
-        "email": "monica@raviga.com",
-        "phone_number": "+12223334444",
+        "confirmation_code": "DEF456",
+        "first_name": "Alice",
+        "last_name": "Williams",
+        "email": "alice.williams@example.com",
+        "phone_number": "+15552223333",
         "flight_number": "OWL-101",
         "departure": "SFO",
         "arrival": "JFK",
@@ -68,11 +68,11 @@ RESERVATIONS = [
         "loyalty_status": "gold",
     },
     {
-        "confirmation_code": "SKY333",
-        "first_name": "Erlich",
-        "last_name": "Bachman",
-        "email": "erlich@aviato.com",
-        "phone_number": "+13334445555",
+        "confirmation_code": "PQR789",
+        "first_name": "Bob",
+        "last_name": "Johnson",
+        "email": "bob.johnson@example.com",
+        "phone_number": "+15553334444",
         "flight_number": "OWL-101",
         "departure": "SFO",
         "arrival": "JFK",

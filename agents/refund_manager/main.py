@@ -18,6 +18,7 @@ import logging
 
 from bedrock_agentcore.runtime import BedrockAgentCoreApp
 
+logging.basicConfig(level="INFO", format="%(asctime)s - %(name)s - %(levelname)s - %(message)s")
 logger = logging.getLogger(__name__)
 
 REFUND_AUTO_APPROVE_THRESHOLD = 400.00

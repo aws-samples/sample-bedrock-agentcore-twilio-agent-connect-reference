@@ -2,17 +2,9 @@
 
 ## Project Overview
 
-This is a demo application — SkyOwl Airlines — that provides a reference architecture
-for Twilio and AWS to build Agentic AI applications. It uses Twilio Agent Connect (TAC)
-with Conversation Memory (Memora), Conversation Orchestrator (Maestro), Conversation
-Intelligence, and ConversationRelay. On AWS it uses Bedrock AgentCore with the new
-agentcore-cli to build Strands agents. It demonstrates a production setup and
-architecture for low-latency, WebSocket-based bidirectional streaming infrastructure,
-usage of Twilio Conversation Memory, AgentCore deploy structure, and provides CDK for
-everything with a simple Makefile.
+Reference architecture for building Agentic AI voice applications using Twilio Agent Connect (TAC) and AWS Bedrock AgentCore. Demonstrates production-grade WebSocket-based streaming, Twilio Conversation Memory, Conversation Orchestrator, Conversation Intelligence, and ConversationRelay integrated with Strands agents deployed via AgentCore CLI.
 
-Two Strands agents: voice_concierge (front-door voice agent) and refund_manager
-(backend refund processing agent).
+Demo application: SkyOwl Airlines with two Strands agents — `voice_concierge` (front-door voice agent) and `refund_manager` (backend refund processing agent).
 
 ## File References
 
@@ -23,7 +15,7 @@ Two Strands agents: voice_concierge (front-door voice agent) and refund_manager
 
 ```
 twilio-tac-agentcore-reference/
-├── agents/                        Agent source code (git-tracked)
+├── agents/                        Agent source code
 │   ├── voice_concierge/           Front-door voice agent
 │   │   ├── main.py                Agent entrypoint (@app.entrypoint, @app.websocket)
 │   │   ├── prompts.py             System prompt
@@ -34,26 +26,24 @@ twilio-tac-agentcore-reference/
 │       ├── prompts.py             System prompt
 │       └── pyproject.toml         Agent dependencies
 │
-├── tac_server/                    Production TAC server
-│   ├── main.py                    Production entrypoint (PROD + PROD-ngrok flows)
+├── tac_server/                    TAC server (AWS TAC connector)
+│   ├── main.py                    Server entrypoint
 │   ├── cr_config.py               ConversationRelay configuration
 │   ├── _version_patch.py          TAC SDK version compatibility patch
-│   ├── __init__.py
 │   └── Dockerfile                 Multi-stage build (wheels approach for private TAC SDK)
 │
-├── local_dev/                     Local development tools
-│   ├── local_tac_server/
-│   │   └── main_local.py          Local TAC server (DEV-local flow, port 8010)
-│   └── test_client/
-│       ├── index.html             Browser-based voice test UI
-│       └── app.js                 WebSocket client + Web Speech API
+├── dashboard/                     Demo dashboard (FastAPI)
+│   ├── app.py                     API endpoints (DynamoDB data, CloudWatch logs, Twilio APIs)
+│   ├── templates.py               Single-page HTML/CSS/JS with log viewer + data tabs
+│   ├── Dockerfile                 Dashboard container image
+│   └── requirements.txt           Dashboard Python dependencies
 │
 ├── infra/
-│   ├── platform/                  CDK stacks (git-tracked)
+│   ├── platform/                  CDK stacks
 │   │   ├── bin/cdk.ts             CDK app entry point (reads .env, creates stacks)
 │   │   ├── lib/data-stack.ts      DynamoDB tables + IAM policies
-│   │   ├── lib/container-stack.ts ECR repository
-│   │   └── lib/custom-domain-stack.ts  ECS Fargate + ALB + Route53 + ACM
+│   │   ├── lib/server-cloudfront-stack.ts   ECS + HTTP ALB + CloudFront + TAC server + Dashboard
+│   │   └── lib/server-custom-domain-stack.ts  ECS + HTTPS ALB + Route53 + ACM + TAC server + Dashboard
 │   └── {PROJECT_NAME}/            AgentCore CLI project (GITIGNORED, generated)
 │       └── agentcore/             agentcore.json, aws-targets, CDK, deployed state
 │
@@ -61,22 +51,18 @@ twilio-tac-agentcore-reference/
 │   ├── setup.sh                   Prereq check + .env validation + uv sync
 │   ├── setup-agentcore.sh         AgentCore project creation + BYO agents + deploy
 │   ├── setup-twilio-tac.sh        Create Twilio resources (Memory, CI, Orchestrator)
-│   ├── sync-agentcore-env.py      Extract deployed ARNs from deployed-state.json → .env
-│   ├── build-wheels.sh            Build TAC SDK .whl for Docker (private repo workaround)
+│   ├── destroy-twilio.sh          Delete Twilio resources
+│   ├── sync-agentcore-env.py      Extract deployed ARNs → .env
+│   ├── build-wheels.sh            Build TAC SDK .whl for Docker
 │   ├── push-image.sh              Docker build + push to ECR
 │   └── seed_data.py               Seed DynamoDB with test data
 │
-├── tests/                         Test suite (placeholder)
-├── notes/                         Working notes (GITIGNORED)
 ├── Makefile                       Developer entrypoint — all make targets
-├── .env.example                   Environment template (5 sections)
-├── .env                           Actual config (GITIGNORED, has secrets)
-├── .gitignore
-├── .dockerignore
+├── .env.example                   Environment template (4 sections)
+├── .env                           Actual config (GITIGNORED)
 ├── pyproject.toml                 Python project config + dependencies
 ├── uv.lock                        Dependency lockfile
-├── AGENTS.md                      This file
-└── README.md                      User-facing documentation
+└── AGENTS.md                      This file
 ```
 
 ### Git-tracked vs Generated
@@ -84,53 +70,47 @@ twilio-tac-agentcore-reference/
 | Directory | Tracked | Notes |
 |-----------|---------|-------|
 | `agents/` | Yes | Agent source code |
-| `tac_server/` | Yes | Production TAC server + Dockerfile |
-| `local_dev/` | Yes | Dev tools (test client, local server) |
-| `infra/platform/` | Yes | Our CDK stacks |
-| `infra/{PROJECT_NAME}/` | **No** | Generated by `make setup-agentcore`. Recreate with same command. |
-| `scripts/` | Yes | All scripts |
-| `notes/` | **No** | Working notes, not distributed |
+| `tac_server/` | Yes | TAC server + Dockerfile |
+| `dashboard/` | Yes | Dashboard app + Dockerfile |
+| `infra/platform/` | Yes | CDK stacks |
+| `infra/{PROJECT_NAME}/` | **No** | Generated by `make setup-aws`. Recreate with same command. |
 | `wheels/` | **No** | Generated by `build-wheels.sh` for Docker |
 | `requirements.txt` | **No** | Generated by `uv export` for Docker |
 
-## Development Flows
+## Run Flows
 
-Three independent ways to run the project. Can run any or all simultaneously
-(different ports, no conflicts).
+Three ways to run. Can run any or all simultaneously (separate infrastructure, no conflicts).
 
-| Flow | TAC Server | Agent | Port | Run |
-|------|-----------|-------|------|-----|
-| DEV-local | `main_local.py` | `agentcore dev` (local) | 8010 | `make dev-all` |
-| PROD-ngrok | `main.py` (local + ngrok) | Deployed AgentCore Runtime | 8000 | `make prod-ngrok` |
-| PROD | `main.py` (ECS Fargate) | Deployed AgentCore Runtime | 8000 | `make prod` |
+| Flow | TAC Server | Agent | Infrastructure | Run |
+|------|-----------|-------|---------------|-----|
+| ngrok | Local (port 8000) | Deployed AgentCore Runtime | Local + ngrok tunnel | `make run-ngrok` |
+| CloudFront | ECS Fargate | Deployed AgentCore Runtime | ECS + ALB + CloudFront | `make run-cloudfront` |
+| Custom Domain | ECS Fargate | Deployed AgentCore Runtime | ECS + ALB + Route53 + ACM | `make run-custom-domain` |
 
-Domain handling: `dev-all` and `prod-ngrok` override `TWILIO_TAC_VOICE_PUBLIC_DOMAIN`
-at runtime via env var (no .env writes). Only `make prod` reads domain from .env.
-All three flows can coexist without .env conflicts.
+`TWILIO_TAC_VOICE_PUBLIC_DOMAIN` is auto-populated by each `make run-*` command with the correct domain (ngrok URL, CloudFront domain, or custom domain). Never set manually.
 
-## Make Sequence
+## Make Targets
 
-### Setup (run once, in order)
+### Setup (run once)
 ```
-make setup              → validates .env, checks prereqs, uv sync
-make setup-agentcore    → creates infra/{PROJECT_NAME}/, deploys agents, syncs ARNs
-make setup-twilio-tac   → creates Twilio resources, syncs IDs to .env
-make deploy-application → CDK Data Stack (DynamoDB + IAM) + seeds data
+make setup-environment   → validates .env, checks prereqs, uv sync
+make setup-twilio        → creates Twilio resources, syncs IDs to .env
+make setup-aws           → deploys AgentCore agents + DynamoDB + seeds data
 ```
 
-### Run (choose one or any/all options)
+### Run (choose one or both)
 ```
-make dev-all            → DEV-local: agentcore dev + main_local.py + test client
-make prod-ngrok         → PROD-ngrok: main.py + ngrok (auto-captures URL)
-make prod               → PROD: runs deploy-image + deploy-custom-domain
+make run-ngrok           → TAC server + dashboard locally + ngrok tunnel
+make run-cloudfront      → ECS + ALB + CloudFront (no custom domain needed)
+make run-custom-domain   → ECS + ALB + Route53 + ACM (requires .env Section 4)
 ```
 
-### Utilities
+### Destroy
 ```
-make deploy-image       → CDK Container Stack (ECR) + build wheels + Docker push
-make deploy-custom-domain → CDK Custom Domain Stack (ECS + ALB + R53)
-make destroy            → tears down all AWS CloudFormation stacks
-make help               → shows all targets
+make destroy-cloudfront      → remove ServerCloudFront stack
+make destroy-custom-domain   → remove ServerCustomDomain stack
+make destroy-aws             → tear down ALL AWS resources
+make destroy-twilio          → tear down Twilio resources
 ```
 
 ## Environment Variables
@@ -139,81 +119,75 @@ Single `.env` at project root. Layout follows make sequence:
 
 | Section | Contents | Set By |
 |---------|----------|--------|
-| 1: Required | PROJECT_NAME, AWS_REGION, Twilio creds (TWILIO_TAC_*), memory flags, log level | Developer (manual) |
-| 2: Custom Domain | TWILIO_TAC_VOICE_PUBLIC_DOMAIN, HOSTED_ZONE_ID, HOSTED_ZONE_NAME | Developer (only for `make prod`) |
-| 3: AgentCore [auto] | Runtime ARNs, Role ARNs, Memory ID | `make setup-agentcore` |
-| 4: Twilio TAC [auto] | Memory API Key/Token, Store ID, CI ID, Orchestrator ID | `make setup-twilio-tac` |
-| 5: TAC SDK Defaults | Environment, log level, hydration, trait groups | Rarely changed |
+| 1: Required | PROJECT_NAME, AWS_REGION, LOG_LEVEL, Twilio creds, AgentCore memory config | Developer (manual) |
+| 2: Twilio TAC [auto] | API Key/Token, Orchestrator ID, Memory Store ID, CI ID, voice domain, SDK defaults | `make setup-twilio` + `make run-*` |
+| 3: AWS Setup [auto] | Runtime ARNs, Role ARNs, Memory ID | `make setup-aws` |
+| 4: Custom Domain (optional) | HOSTED_ZONE_ID, HOSTED_ZONE_NAME, CUSTOM_DOMAIN_SUBDOMAIN | Developer (only for `make run-custom-domain`) |
 
-Key convention: Only `TWILIO_TAC_*` prefixed vars for Twilio credentials. The TAC SDK
-reads these via `TACConfig.from_env()`. No `TWILIO_ACCOUNT_SID` without the TAC prefix.
-
-## AgentCore CLI Conventions
-
-- **CLI version**: v0.6.0+ required. Config schema uses `"runtimes"` key.
-- **Agent naming**: Plain names (`voice_concierge`, `refund_manager`, `shared`).
-  CDK prepends project name automatically → AWS runtime: `{PROJECT_NAME}_voice_concierge`.
-- **BYO pattern**: `agentcore add agent --type byo --code-location ../../agents/voice_concierge/`
-  Path goes from `infra/{PROJECT_NAME}/` up to project root.
-- **Project creation**: `agentcore create` runs from `infra/`, creates `{PROJECT_NAME}/` as child.
-- **aws-targets.json**: Auto-filled from `aws sts get-caller-identity` by `setup-agentcore.sh`.
-- **PROJECT_NAME max**: 32 characters (AWS runtime names have 48-char limit).
-- **Dev flag**: `agentcore dev --runtime voice_concierge` (v0.6.0 uses `--runtime` not `--agent`).
+Convention: `TWILIO_TAC_*` prefix for all Twilio variables. TAC SDK reads via `TACConfig.from_env()`.
 
 ## CDK Stacks
 
-| Stack | CloudFormation Name | Make Target | Resources |
+| Stack | CloudFormation Name | Deployed By | Resources |
 |-------|-------------------|-------------|-----------|
-| AgentCore | `AgentCore-{PROJECT}-default` | `setup-agentcore` | Agent runtimes, memory, IAM |
-| Data | `{PROJECT}-Data` | `deploy-application` | DynamoDB tables, IAM policy on agent roles |
-| Container | `{PROJECT}-Container` | `deploy-image` | ECR repository |
-| Custom Domain | `{PROJECT}-CustomDomain` | `deploy-custom-domain` / `prod` | ECS, ALB, R53, ACM |
+| AgentCore | `AgentCore-{PROJECT}-default` | `make setup-aws` | Agent runtimes, memory, IAM |
+| Data | `{PROJECT}-Data` | `make setup-aws` | DynamoDB tables, IAM policy on agent roles |
+| ServerCloudFront | `{PROJECT}-ServerCloudFront` | `make run-cloudfront` | ECS cluster, HTTP ALB, CloudFront, TAC server, Dashboard |
+| ServerCustomDomain | `{PROJECT}-ServerCustomDomain` | `make run-custom-domain` | ECS cluster, HTTPS ALB, Route53, ACM, TAC server, Dashboard |
 
-Custom Domain stack created when `HOSTED_ZONE_ID` + `HOSTED_ZONE_NAME` +
-`TWILIO_TAC_VOICE_PUBLIC_DOMAIN` are all non-empty in .env.
+ServerCloudFront and ServerCustomDomain are independent, self-contained stacks. Both can be deployed simultaneously. ECR repo is created by Makefile (shared between both stacks).
 
-## Twilio Resources (created by `setup-twilio-tac.sh`)
+## AgentCore CLI Conventions
 
-1. **API Key** (SK...) — for Conversation Memory runtime auth (TAC SDK needs SK key)
-2. **Conversation Memory** (Memora) — customer memory store. Polls until ACTIVE.
-3. **Profile** — skipped. Auto-created on first call when Memory identifies caller by phone.
-4. **Conversation Intelligence** — sentiment (real-time) + summary (conversation end).
-   Webhook `/ci-webhook` not implemented — 404 is harmless, results stored in Twilio.
-5. **Conversation Orchestrator** (Maestro) — links Memory + CI. Voice + SMS capture rules.
+- **Agent naming**: Plain names (`voice_concierge`, `refund_manager`). CDK prepends project name → `{PROJECT_NAME}_voice_concierge`.
+- **BYO pattern**: `agentcore add agent --type byo --code-location ../../agents/voice_concierge/`
+- **Project creation**: `agentcore create` runs from `infra/`, creates `{PROJECT_NAME}/` as child.
+- **aws-targets.json**: Auto-filled by `setup-agentcore.sh`.
+- **PROJECT_NAME**: Letters and numbers only, max 32 characters.
+
+## Twilio Resources (created by `make setup-twilio`)
+
+1. **API Key** (SK...) — TAC SDK auth for Conversation Memory runtime calls.
+2. **Conversation Memory** — customer memory store. Polls until ACTIVE.
+3. **Conversation Intelligence** — real-time sentiment + post-conversation summaries.
+4. **Conversation Orchestrator** — links Memory + Intelligence. Voice + SMS capture rules.
+
+Profiles are auto-created on first call when Conversation Memory identifies the caller by phone number.
+
+## Dashboard
+
+FastAPI app providing a demo UI at `/dashboard` with:
+- **Data tab**: DynamoDB reservations + flights viewer
+- **Twilio tab**: Conversation Memory profiles, Conversation Orchestrator conversations, Conversation Intelligence results
+- **AWS Infrastructure tab**: CloudWatch log viewer with tail functionality for ECS TAC server and Bedrock AgentCore agent logs
+- **Architecture tab**: System diagrams
+
+Deployed as a separate ECS service behind the same ALB, routed via `/dashboard*` path rule.
 
 ## DynamoDB Schema
 
-**Reservations** (PK: `confirmation_code`): first_name, last_name, email, phone_number,
-flight_number, departure, arrival, date, seat, ticket_status, loyalty_status
+**Reservations** (PK: `confirmation_code`): first_name, last_name, email, phone_number, flight_number, departure, arrival, date, seat, ticket_status, loyalty_status
 
-**Flights** (PK: `flight_number`): departure, arrival, departure_time, arrival_time,
-gate, flight_status, available_seats
-
-**Seed scenario**: All 3 passengers on delayed OWL-101 (SFO→JFK, 2026-05-15).
-OWL-202 same route following week — rebooking option.
-Richard Hendricks (platinum, +1234567890), Monica Hall (gold), Erlich Bachman (guest).
+**Flights** (PK: `flight_number`): departure, arrival, departure_time, arrival_time, gate, flight_status, available_seats
 
 ## Code Rules
 
 - **SDK Fidelity**: Use TAC SDK and AgentCore SDK classes directly. No custom wrappers.
 - **Flat code**: Prefer readability over DRY. Duplication OK for self-contained modules.
-- **Inline references**: Comment which SDK example or doc page a pattern comes from.
 - **No secrets in git**: `.env` is gitignored. `.env.example` has empty credential fields.
-- **Port convention**: 8010 (dev-all), 8000 (prod/prod-ngrok), 8080 (agentcore dev agent).
-- **Docker**: Wheels approach for private TAC SDK. Commit hash from `uv.lock`.
+- **Port convention**: 8000 (TAC server), 8899 (dashboard).
+- **Docker**: Wheels approach for private TAC SDK.
 
 ## Key Decisions
 
 | Decision | Why |
 |----------|-----|
-| Agent code at `agents/` root, not inside agentcore project | Cleaner git. AgentCore CLI files gitignored. BYO `../../` paths validated. |
-| Single `.env` | No `tac_server/.env`. One source of truth. |
-| `TWILIO_TAC_*` prefix only | TAC SDK reads `TWILIO_TAC_*`. Eliminates 3 duplicate variables. |
-| Domain override via env var | `dev-all` and `prod-ngrok` override at runtime, no .env writes. All 3 flows coexist. |
-| No `ENABLE_CUSTOM_DOMAIN` flag | Presence of HOSTED_ZONE_ID + HOSTED_ZONE_NAME is the signal. Fewer variables. |
-| Wheels for Docker | Private TAC SDK can't be git-cloned in Docker. Same pattern as aws-twilio-agent-connect-python. |
-| 3 CDK stacks (Data, Container, CustomDomain) | DEV-local only needs Data stack. No Docker/ECR required for local dev. |
-| Port 8010 for dev-all | Separate from prod port 8000. Both can run simultaneously. |
+| Two self-sufficient CDK stacks (ServerCloudFront, ServerCustomDomain) | Each stack is independent, can coexist. No mode switching, no env var tricks. |
+| CloudFront as default production path | No custom domain required. Auto-generated `*.cloudfront.net` with TLS. Simplest setup for workshops. |
+| Agent code at `agents/` root, not inside agentcore project | Cleaner git. AgentCore CLI files gitignored. |
+| Single `.env` | One source of truth. `make run-*` auto-populates domain. |
+| `TWILIO_TAC_*` prefix only | TAC SDK reads `TWILIO_TAC_*`. No duplicate variables. |
+| ECR repo via Makefile (not CDK) | Avoids chicken-and-egg: images must exist before ECS service starts. |
 
 ## Reference Documentation
 
@@ -224,7 +198,7 @@ Richard Hendricks (platinum, +1234567890), Monica Hall (gold), Erlich Bachman (g
 - Strands Agents SDK: https://github.com/strands-agents/sdk-python
 
 ### Twilio Agent Connect (TAC)
-- TAC Python SDK: https://github.com/twilio/twilio-agent-connect-python
+- AWS TAC Connector SDK: https://github.com/twilio/aws-twilio-agent-connect-python
 - Conversation Memory API: https://www.twilio.com/docs/api/memory/v1
 - Conversation Orchestrator API: https://www.twilio.com/docs/api/conversations/v2
 - Conversation Intelligence API: https://www.twilio.com/docs/api/intelligence/v3
