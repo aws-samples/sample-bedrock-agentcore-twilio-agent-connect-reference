@@ -63,7 +63,7 @@ setup to iterate with real Twilio phone calls.
 ## Quick Start
 
 ```bash
-git clone <repo-url>
+git clone https://github.com/twilio/twilio-tac-agentcore-reference.git
 cd twilio-tac-agentcore-reference
 cp .env.example .env              # Fill in your Twilio + AWS credentials
 
@@ -72,9 +72,9 @@ make setup-agentcore              # Deploy agents to AgentCore Runtime
 make setup-twilio-tac             # Create Twilio resources (Memory, CI, Maestro)
 make deploy-application           # DynamoDB tables + IAM + seed data
 
-# Run:
+# Run (pick one — choose prod-ngrok if ngrok is available):
 make dev-all                      # Local: agent + TAC server + browser test client
-make prod-ngrok                   # Ngrok: real Twilio calls, server runs locally
+make prod-ngrok                   # Real Twilio calls, server runs locally via ngrok, auto-installs if needed
 make prod                         # Production: ECS Fargate + ALB + Route53
 ```
 

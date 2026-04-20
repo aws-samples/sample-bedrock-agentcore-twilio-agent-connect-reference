@@ -12,215 +12,442 @@ ifneq (,$(wildcard .env))
     export
 endif
 
-PROJECT_NAME  ?= SkyOwlTac
-AWS_REGION    ?= us-east-1
-AC_DIR        := $(CURDIR)/infra/$(PROJECT_NAME)
-CDK_DIR       := $(CURDIR)/infra/platform
+PROJECT_NAME       ?= SkyOwlTac
+AWS_REGION         ?= us-east-1
+AC_DIR             := $(CURDIR)/infra/$(PROJECT_NAME)
+CDK_DIR            := $(CURDIR)/infra/platform
+PROJECT_NAME_LOWER  = $(shell echo "$(PROJECT_NAME)" | tr '[:upper:]' '[:lower:]')
+ECR_REPO_NAME       = $(PROJECT_NAME_LOWER)-repo
 
-.PHONY: setup setup-agentcore setup-twilio-tac deploy-application \
-        dev-all prod-ngrok prod \
-        deploy-image deploy-custom-domain destroy help
+.PHONY: setup-environment setup-twilio setup-aws \
+        run-ngrok run-cloudfront run-custom-domain \
+        destroy-cloudfront destroy-custom-domain destroy-aws destroy-twilio \
+        help
 
 .DEFAULT_GOAL := help
 
+# ---------------------------------------------------------------------------
+# Helper: update a key=value in .env (creates key if missing)
+# ---------------------------------------------------------------------------
+define update_env
+	@OLD_VAL=$$(grep "^$(1)=" .env 2>/dev/null | cut -d= -f2-); \
+	if [ "$$OLD_VAL" = "$(2)" ]; then \
+		echo "[INFO] .env: $(1) unchanged ($(2))"; \
+	else \
+		if grep -q "^$(1)=" .env 2>/dev/null; then \
+			sed -i.bak "s|^$(1)=.*|$(1)=$(2)|" .env && rm -f .env.bak; \
+		else \
+			echo "$(1)=$(2)" >> .env; \
+		fi; \
+		echo "[INFO] .env: $(1): $$OLD_VAL -> $(2)"; \
+	fi
+endef
+
 # =============================================================================
-# Setup (run once, in order)
+# Setup (run once)
 # =============================================================================
 
-setup: ## Check prerequisites, configure .env, install dependencies
+setup-environment: ## Validate prereqs, install deps, check creds
 	@bash scripts/setup.sh
 
-setup-agentcore: ## Create AgentCore project, deploy agents, sync ARNs to .env
-	@bash scripts/setup-agentcore.sh
-
-setup-twilio-tac: ## Create Twilio resources (Memory + CI + Maestro) and update .env
+setup-twilio: ## Create Twilio resources (Memory + CI + Maestro)
 	@bash scripts/setup-twilio-tac.sh
 
-deploy-application: ## Deploy DynamoDB tables + IAM policies + seed test data
-	@echo "[INFO] Deploying Data stack: $(PROJECT_NAME)-Data"
+setup-aws: ## Deploy AgentCore agents + DynamoDB + seed data
+	@echo ""
+	@echo "[INFO] ============================================"
+	@echo "[INFO] Setting up AWS resources"
+	@echo "[INFO] ============================================"
+	@echo ""
+	@echo "[INFO] Step 1/3: Deploying AgentCore agents..."
+	@echo ""
+	@bash scripts/setup-agentcore.sh
+	@echo ""
+	@echo "[INFO] Step 2/3: Deploying DynamoDB tables + IAM policies..."
+	@echo ""
 	@cd $(CDK_DIR) && npm install --silent && npx cdk deploy $(PROJECT_NAME)-Data --require-approval never
 	@echo ""
-	@echo "[INFO] Seeding DynamoDB with test data..."
+	@echo "[INFO] Step 3/3: Seeding DynamoDB with test data..."
+	@echo ""
 	@uv run python scripts/seed_data.py
 	@echo ""
-	@echo "[INFO] Application deployed."
+	@echo "[INFO] ============================================"
+	@echo "[INFO] AWS setup complete."
+	@echo "[INFO]   AgentCore agents deployed"
 	@echo "[INFO]   DynamoDB: $(PROJECT_NAME)Reservations, $(PROJECT_NAME)Flights"
+	@echo "[INFO] ============================================"
 	@echo ""
-	@echo "[INFO] Next steps:"
-	@echo "[INFO]   DEV-local flow:  make dev-all"
-	@echo "[INFO]   PROD-ngrok flow: make prod-ngrok"
-	@echo "[INFO]   PROD flow:       make prod"
 
 # =============================================================================
-# Run (choose one or any/all options)
+# Run (choose one or both)
 # =============================================================================
 
-dev-all: ## DEV-local: agent + TAC server locally (port 8010) + test client
-	@if [ -z "$(TWILIO_TAC_CONVERSATION_SERVICE_SID)" ]; then \
-		echo "[ERROR] TWILIO_TAC_CONVERSATION_SERVICE_SID is empty."; \
-		echo "[ERROR] Run 'make setup-twilio-tac' first to create Twilio resources."; \
+run-ngrok: ## TAC server + dashboard locally + ngrok tunnel
+	@# --- Pre-checks ---
+	@if ! command -v ngrok &>/dev/null; then \
+		echo ""; \
+		echo "[ERROR] ngrok is not installed."; \
+		echo ""; \
+		echo "[INFO] Install ngrok:"; \
+		echo "[INFO]   macOS:  brew install ngrok"; \
+		echo "[INFO]   Linux:  https://ngrok.com/download"; \
+		echo ""; \
+		echo "[INFO] Then authenticate:"; \
+		echo "[INFO]   ngrok config add-authtoken <your-token>"; \
+		echo "[INFO]   Get your token at: https://dashboard.ngrok.com/get-started/your-authtoken"; \
+		echo ""; \
 		exit 1; \
 	fi
-	@echo "[INFO] Starting DEV-local flow..."
-	@echo "[INFO]   Agent:      http://localhost:8080 (agentcore dev)"
-	@echo "[INFO]   TAC Server: http://localhost:8010 (main_local.py)"
-	@echo "[INFO]   Test Client: opening local_dev/test_client/index.html"
-	@echo ""
-	@echo "[INFO] Press Ctrl+C to stop all processes."
-	@echo ""
-	@bash -c '\
-		cd $(AC_DIR) && agentcore dev --runtime voice_concierge --logs & \
-		AGENT_PID=$$!; \
-		trap "kill $$AGENT_PID 2>/dev/null; wait $$AGENT_PID 2>/dev/null; echo; echo \"[INFO] All processes stopped.\"" EXIT INT TERM; \
-		sleep 15; \
-		open local_dev/test_client/index.html 2>/dev/null || true; \
-		TWILIO_TAC_VOICE_PUBLIC_DOMAIN=localhost:8010 uv run python local_dev/local_tac_server/main_local.py; \
-	'
-
-prod-ngrok: ## PROD-ngrok: TAC server locally (port 8000) + ngrok + deployed agents
-	@if [ -z "$(TWILIO_TAC_CONVERSATION_SERVICE_SID)" ]; then \
-		echo "[ERROR] TWILIO_TAC_CONVERSATION_SERVICE_SID is empty."; \
-		echo "[ERROR] Run 'make setup-twilio-tac' first to create Twilio resources."; \
+	@if [ -z "$(TWILIO_TAC_CONVERSATION_CONFIGURATION_ID)" ]; then \
+		echo "[ERROR] TWILIO_TAC_CONVERSATION_CONFIGURATION_ID is empty."; \
+		echo "[ERROR] Run 'make setup-twilio' first."; \
 		exit 1; \
 	fi
 	@if [ -z "$(VOICE_CONCIERGE_RUNTIME_ARN)" ]; then \
 		echo "[ERROR] VOICE_CONCIERGE_RUNTIME_ARN is empty."; \
-		echo "[ERROR] Run 'make setup-agentcore' first to deploy agents."; \
+		echo "[ERROR] Run 'make setup-aws' first."; \
 		exit 1; \
 	fi
 	@bash -c '\
-		if ! command -v ngrok &>/dev/null; then \
-			echo "[INFO] ngrok not found. Attempting install..."; \
-			if command -v brew &>/dev/null; then \
-				brew install ngrok 2>/dev/null; \
-			fi; \
-			if ! command -v ngrok &>/dev/null; then \
-				echo "[INFO] Trying binary download for Linux..."; \
-				curl -s https://bin.equinox.io/c/bNyj1mQVY4c/ngrok-v3-stable-linux-amd64.tgz -o /tmp/ngrok.tgz && \
-				(sudo tar xzf /tmp/ngrok.tgz -C /usr/local/bin 2>/dev/null || \
-				 (mkdir -p $$HOME/.local/bin && tar xzf /tmp/ngrok.tgz -C $$HOME/.local/bin && export PATH=$$HOME/.local/bin:$$PATH)); \
-				rm -f /tmp/ngrok.tgz; \
-			fi; \
-			if ! command -v ngrok &>/dev/null; then \
-				echo "[ERROR] ngrok installation failed."; \
-				echo "[ERROR] Install manually: https://ngrok.com/download"; \
-				echo ""; \
-				echo "[INFO] After installing ngrok, authenticate it:"; \
-				echo "[INFO]   ngrok config add-authtoken <your-token>"; \
-				echo "[INFO]   Get your token at: https://dashboard.ngrok.com/get-started/your-authtoken"; \
-				exit 1; \
-			fi; \
-			echo "[INFO] ngrok installed."; \
-			echo ""; \
-			echo "[INFO] If not already authenticated, run:"; \
-			echo "[INFO]   ngrok config add-authtoken <your-token>"; \
-			echo "[INFO]   Get your token at: https://dashboard.ngrok.com/get-started/your-authtoken"; \
-			echo ""; \
-		fi; \
-		echo "[INFO] Starting PROD-ngrok flow..."; \
 		echo ""; \
+		echo "[INFO] Starting ngrok + TAC server + dashboard..."; \
+		echo ""; \
+		\
+		echo "[INFO] Starting dashboard on http://localhost:8899..."; \
+		uv run python -m dashboard &>/dev/null & \
+		DASHBOARD_PID=$$!; \
+		\
 		echo "[INFO] Starting ngrok tunnel on port 8000..."; \
 		ngrok http 8000 --log=stdout > /tmp/ngrok.log 2>&1 & \
 		NGROK_PID=$$!; \
-		trap "kill $$NGROK_PID 2>/dev/null; echo; echo \"[INFO] ngrok + TAC server stopped.\"" EXIT INT TERM; \
+		\
+		trap "kill $$DASHBOARD_PID $$NGROK_PID 2>/dev/null; echo; echo \"[INFO] All processes stopped.\"; exit 0" EXIT INT TERM; \
+		\
 		sleep 3; \
-		NGROK_URL=$$(curl -s http://localhost:4040/api/tunnels 2>/dev/null | python3 -c "import sys,json; tunnels=json.load(sys.stdin).get(\"tunnels\",[]); print(tunnels[0][\"public_url\"].replace(\"https://\",\"\") if tunnels else \"\")" 2>/dev/null); \
+		NGROK_URL=$$(curl -s http://localhost:4040/api/tunnels 2>/dev/null | \
+			python3 -c "import sys,json; tunnels=json.load(sys.stdin).get(\"tunnels\",[]); print(tunnels[0][\"public_url\"].replace(\"https://\",\"\") if tunnels else \"\")" 2>/dev/null); \
 		if [ -z "$$NGROK_URL" ]; then \
 			echo "[ERROR] Could not get ngrok URL. Is ngrok authenticated?"; \
 			echo ""; \
 			echo "[INFO] Run: ngrok config add-authtoken <your-token>"; \
-			echo "[INFO] Get your token at: https://dashboard.ngrok.com/get-started/your-authtoken"; \
 			exit 1; \
 		fi; \
-		echo "[INFO] ngrok URL: https://$$NGROK_URL"; \
+		\
+		OLD_DOMAIN=$$(grep "^TWILIO_TAC_VOICE_PUBLIC_DOMAIN=" .env 2>/dev/null | cut -d= -f2-); \
+		sed -i.bak "s|^TWILIO_TAC_VOICE_PUBLIC_DOMAIN=.*|TWILIO_TAC_VOICE_PUBLIC_DOMAIN=$$NGROK_URL|" .env && rm -f .env.bak; \
+		echo "[INFO] .env: TWILIO_TAC_VOICE_PUBLIC_DOMAIN: $$OLD_DOMAIN -> $$NGROK_URL"; \
 		echo ""; \
-		echo "[INFO] Starting TAC server on http://0.0.0.0:8000..."; \
-		echo "[INFO] Domain override: $$NGROK_URL"; \
-		echo ""; \
-		echo ""; \
-		echo "[INFO] ========== Next Steps =========="; \
-		echo "[INFO] 1. Configure Twilio Voice URL:"; \
-		echo "[INFO]      https://$$NGROK_URL/twiml"; \
-		echo "[INFO] 2. Make a phone call to your Twilio number"; \
-		echo "[INFO] ================================"; \
-		echo ""; \
-		echo "[INFO] Press Ctrl+C to stop ngrok + TAC server."; \
+		echo "##############################################################"; \
+		echo "#  SkyOwl Airlines - Voice AI Demo"; \
+		echo "##############################################################"; \
+		echo "#"; \
+		echo "#  TAC Server (ngrok):  https://$$NGROK_URL"; \
+		echo "#  Dashboard (local):   http://localhost:8899/dashboard"; \
+		echo "#"; \
+		echo "#  NEXT STEPS:"; \
+		echo "#    1. Go to Twilio Console > Phone Numbers > Active Numbers"; \
+		echo "#    2. Click your number: $(TWILIO_TAC_PHONE_NUMBER)"; \
+		echo "#    3. Under \"Voice Configuration\", set webhook to:"; \
+		echo "#         https://$$NGROK_URL/twiml"; \
+		echo "#    4. Call your Twilio number to start a conversation"; \
+		echo "#"; \
+		echo "#  Running on a remote machine (EC2/Cloud9)?"; \
+		echo "#    Dashboard needs a separate tunnel: ngrok http 8899"; \
+		echo "#"; \
+		echo "#  Press Ctrl+C to stop all processes."; \
+		echo "##############################################################"; \
 		echo ""; \
 		TWILIO_TAC_VOICE_PUBLIC_DOMAIN=$$NGROK_URL uv run python -m tac_server.main; \
 	'
 
-prod: ## PROD: full production deploy (runs deploy-image + deploy-custom-domain)
-	@if [ -z "$(TWILIO_TAC_VOICE_PUBLIC_DOMAIN)" ]; then \
-		echo "[ERROR] TWILIO_TAC_VOICE_PUBLIC_DOMAIN is empty in .env."; \
-		echo "[ERROR] Set your custom domain (e.g., tac.skyowl.example.com) and re-run."; \
+run-cloudfront: ## AWS deploy with CloudFront (no custom domain needed)
+	@# --- Pre-checks ---
+	@if ! command -v finch &>/dev/null && ! command -v docker &>/dev/null; then \
+		echo "[ERROR] Docker or Finch is required. Install one and re-run."; \
+		exit 1; \
+	fi
+	@if [ -z "$(VOICE_CONCIERGE_RUNTIME_ARN)" ]; then \
+		echo "[ERROR] VOICE_CONCIERGE_RUNTIME_ARN is empty."; \
+		echo "[ERROR] Run 'make setup-aws' first."; \
+		exit 1; \
+	fi
+	@echo ""
+	@echo "[INFO] ============================================"
+	@echo "[INFO] Deploying with CloudFront"
+	@echo "[INFO] ============================================"
+	@echo ""
+	@# --- Detect container runtime ---
+	@if command -v finch &>/dev/null; then \
+		CMD=finch; \
+	else \
+		CMD=docker; \
+	fi; \
+	echo "[INFO] Container runtime: $$CMD"; \
+	echo ""; \
+	\
+	echo "[1/5] Creating ECR repo: $(ECR_REPO_NAME)"; \
+	if aws ecr describe-repositories --repository-names $(ECR_REPO_NAME) --region $(AWS_REGION) >/dev/null 2>&1; then \
+		echo "       Already exists."; \
+	else \
+		aws ecr create-repository \
+			--repository-name $(ECR_REPO_NAME) \
+			--region $(AWS_REGION) \
+			--image-scanning-configuration scanOnPush=true \
+			--image-tag-mutability MUTABLE \
+			>/dev/null 2>&1; \
+		echo "       Created (scanOnPush=true)."; \
+		aws ecr put-lifecycle-policy \
+			--repository-name $(ECR_REPO_NAME) \
+			--region $(AWS_REGION) \
+			--lifecycle-policy-text '{"rules":[{"rulePriority":1,"description":"Keep last 5 images","selection":{"tagStatus":"any","countType":"imageCountMoreThan","countNumber":5},"action":{"type":"expire"}}]}' \
+			>/dev/null 2>&1; \
+		echo "       Lifecycle policy applied."; \
+	fi; \
+	echo ""; \
+	\
+	AWS_ACCOUNT_ID=$$(aws sts get-caller-identity --query Account --output text); \
+	ECR_URI="$$AWS_ACCOUNT_ID.dkr.ecr.$(AWS_REGION).amazonaws.com/$(ECR_REPO_NAME)"; \
+	aws ecr get-login-password --region $(AWS_REGION) | $$CMD login --username AWS --password-stdin $$AWS_ACCOUNT_ID.dkr.ecr.$(AWS_REGION).amazonaws.com; \
+	echo ""; \
+	\
+	echo "[2/5] Building + pushing TAC server image..."; \
+	bash scripts/build-wheels.sh; \
+	uv export --no-hashes --no-emit-project | grep -v "^tac-aws @" | grep -v "^twilio-agent-connect @" > requirements.txt; \
+	$$CMD build --platform linux/amd64 -f tac_server/Dockerfile -t $(ECR_REPO_NAME):tac-server .; \
+	$$CMD tag $(ECR_REPO_NAME):tac-server $$ECR_URI:tac-server; \
+	$$CMD push $$ECR_URI:tac-server; \
+	echo ""; \
+	\
+	echo "[3/5] Building + pushing dashboard image..."; \
+	$$CMD build --platform linux/amd64 -t $(ECR_REPO_NAME):dashboard dashboard/; \
+	$$CMD tag $(ECR_REPO_NAME):dashboard $$ECR_URI:dashboard; \
+	$$CMD push $$ECR_URI:dashboard; \
+	echo ""; \
+	\
+	echo "[4/5] Deploying ServerCloudFront stack..."; \
+	echo "       (CloudFront creation may take 5-10 minutes on first deploy.)"; \
+	cd $(CDK_DIR) && npm install --silent && npx cdk deploy $(PROJECT_NAME)-ServerCloudFront --require-approval never; \
+	echo ""; \
+	\
+	echo "[5/5] Updating .env with CloudFront domain..."; \
+	CF_DOMAIN=$$(aws cloudformation describe-stacks \
+		--stack-name $(PROJECT_NAME)-ServerCloudFront \
+		--region $(AWS_REGION) \
+		--query "Stacks[0].Outputs[?OutputKey=='CloudFrontDomain'].OutputValue | [0]" \
+		--output text 2>/dev/null); \
+	OLD_DOMAIN=$$(grep "^TWILIO_TAC_VOICE_PUBLIC_DOMAIN=" $(CURDIR)/.env 2>/dev/null | cut -d= -f2-); \
+	if grep -q "^TWILIO_TAC_VOICE_PUBLIC_DOMAIN=" $(CURDIR)/.env 2>/dev/null; then \
+		sed -i.bak "s|^TWILIO_TAC_VOICE_PUBLIC_DOMAIN=.*|TWILIO_TAC_VOICE_PUBLIC_DOMAIN=$$CF_DOMAIN|" $(CURDIR)/.env && rm -f $(CURDIR)/.env.bak; \
+	else \
+		echo "TWILIO_TAC_VOICE_PUBLIC_DOMAIN=$$CF_DOMAIN" >> $(CURDIR)/.env; \
+	fi; \
+	echo "[INFO] .env: TWILIO_TAC_VOICE_PUBLIC_DOMAIN: $$OLD_DOMAIN -> $$CF_DOMAIN"; \
+	echo ""; \
+	\
+	echo "##############################################################"; \
+	echo "#  SkyOwl Airlines - CloudFront Deployment Complete"; \
+	echo "##############################################################"; \
+	echo "#"; \
+	echo "#  TAC Server:  https://$$CF_DOMAIN"; \
+	echo "#  Dashboard:   https://$$CF_DOMAIN/dashboard"; \
+	echo "#"; \
+	echo "#  NEXT STEPS:"; \
+	echo "#    1. Go to Twilio Console > Phone Numbers > Active Numbers"; \
+	echo "#    2. Click your number: $(TWILIO_TAC_PHONE_NUMBER)"; \
+	echo "#    3. Under \"Voice Configuration\", set webhook to:"; \
+	echo "#         https://$$CF_DOMAIN/twiml"; \
+	echo "#    4. Call your Twilio number to start a conversation"; \
+	echo "#"; \
+	echo "##############################################################"; \
+	echo ""
+
+run-custom-domain: ## AWS deploy with custom domain (Route53 + ACM)
+	@# --- Pre-checks ---
+	@if ! command -v finch &>/dev/null && ! command -v docker &>/dev/null; then \
+		echo "[ERROR] Docker or Finch is required. Install one and re-run."; \
 		exit 1; \
 	fi
 	@if [ -z "$(HOSTED_ZONE_ID)" ]; then \
-		echo "[ERROR] HOSTED_ZONE_ID is empty in .env."; \
-		echo "[ERROR] Set your Route53 hosted zone ID and re-run."; \
+		echo "[ERROR] HOSTED_ZONE_ID is empty in .env Section 2."; \
 		exit 1; \
 	fi
 	@if [ -z "$(HOSTED_ZONE_NAME)" ]; then \
-		echo "[ERROR] HOSTED_ZONE_NAME is empty in .env."; \
-		echo "[ERROR] Set your Route53 hosted zone name and re-run."; \
+		echo "[ERROR] HOSTED_ZONE_NAME is empty in .env Section 2."; \
 		exit 1; \
 	fi
-	@echo "[INFO] Starting PROD deployment..."
-	@echo "[INFO] Domain: $(TWILIO_TAC_VOICE_PUBLIC_DOMAIN)"
-	@echo "[INFO] Hosted Zone: $(HOSTED_ZONE_NAME) ($(HOSTED_ZONE_ID))"
-	@echo ""
-	$(MAKE) deploy-image
-	$(MAKE) deploy-custom-domain
-
-# =============================================================================
-# Utilities
-# =============================================================================
-
-deploy-image: ## Build + push Docker image to ECR (creates ECR repo on first run)
-	@echo "[INFO] Deploying Container stack: $(PROJECT_NAME)-Container"
-	@cd $(CDK_DIR) && npm install --silent && npx cdk deploy $(PROJECT_NAME)-Container --require-approval never
-	@echo ""
-	@echo "[INFO] Building TAC SDK wheel..."
-	@bash scripts/build-wheels.sh
-	@echo ""
-	@echo "[INFO] Exporting dependencies..."
-	@uv export --no-hashes --no-emit-project > requirements.txt
-	@echo ""
-	@echo "[INFO] Building + pushing Docker image..."
-	@bash scripts/push-image.sh
-
-deploy-custom-domain: ## Deploy ECS + ALB + Route53 (requires hosted zone + domain in .env)
-	@if [ -z "$(HOSTED_ZONE_ID)" ] || [ -z "$(HOSTED_ZONE_NAME)" ]; then \
-		echo "[ERROR] HOSTED_ZONE_ID or HOSTED_ZONE_NAME is empty in .env."; \
-		echo "[ERROR] Fill in Section 2 of .env for custom domain deployment."; \
+	@if [ -z "$(CUSTOM_DOMAIN_SUBDOMAIN)" ]; then \
+		echo "[ERROR] CUSTOM_DOMAIN_SUBDOMAIN is empty in .env Section 2."; \
+		echo "[ERROR] Set a subdomain prefix (e.g., tac, demo, my-app)."; \
 		exit 1; \
 	fi
-	@echo "[INFO] Deploying Custom Domain stack: $(PROJECT_NAME)-CustomDomain"
-	@cd $(CDK_DIR) && npm install --silent && npx cdk deploy $(PROJECT_NAME)-CustomDomain --require-approval never
-	@echo ""
-	@echo "[INFO] Custom domain deployed: https://$(TWILIO_TAC_VOICE_PUBLIC_DOMAIN)"
+	@if [ -z "$(VOICE_CONCIERGE_RUNTIME_ARN)" ]; then \
+		echo "[ERROR] VOICE_CONCIERGE_RUNTIME_ARN is empty."; \
+		echo "[ERROR] Run 'make setup-aws' first."; \
+		exit 1; \
+	fi
+	@FULL_DOMAIN="$(CUSTOM_DOMAIN_SUBDOMAIN).$(HOSTED_ZONE_NAME)"; \
+	echo ""; \
+	echo "[INFO] ============================================"; \
+	echo "[INFO] Deploying with custom domain"; \
+	echo "[INFO]   Domain:      $$FULL_DOMAIN"; \
+	echo "[INFO]   Hosted Zone: $(HOSTED_ZONE_NAME) ($(HOSTED_ZONE_ID))"; \
+	echo "[INFO] ============================================"; \
+	echo ""; \
+	\
+	echo "[1/5] Updating .env with domain..."; \
+	OLD_DOMAIN=$$(grep "^TWILIO_TAC_VOICE_PUBLIC_DOMAIN=" $(CURDIR)/.env 2>/dev/null | cut -d= -f2-); \
+	if grep -q "^TWILIO_TAC_VOICE_PUBLIC_DOMAIN=" $(CURDIR)/.env 2>/dev/null; then \
+		sed -i.bak "s|^TWILIO_TAC_VOICE_PUBLIC_DOMAIN=.*|TWILIO_TAC_VOICE_PUBLIC_DOMAIN=$$FULL_DOMAIN|" $(CURDIR)/.env && rm -f $(CURDIR)/.env.bak; \
+	else \
+		echo "TWILIO_TAC_VOICE_PUBLIC_DOMAIN=$$FULL_DOMAIN" >> $(CURDIR)/.env; \
+	fi; \
+	echo "[INFO] .env: TWILIO_TAC_VOICE_PUBLIC_DOMAIN: $$OLD_DOMAIN -> $$FULL_DOMAIN"; \
+	echo ""; \
+	\
+	if command -v finch &>/dev/null; then \
+		CMD=finch; \
+	else \
+		CMD=docker; \
+	fi; \
+	echo "[INFO] Container runtime: $$CMD"; \
+	echo ""; \
+	\
+	echo "[2/5] Creating ECR repo: $(ECR_REPO_NAME)"; \
+	if aws ecr describe-repositories --repository-names $(ECR_REPO_NAME) --region $(AWS_REGION) >/dev/null 2>&1; then \
+		echo "       Already exists."; \
+	else \
+		aws ecr create-repository \
+			--repository-name $(ECR_REPO_NAME) \
+			--region $(AWS_REGION) \
+			--image-scanning-configuration scanOnPush=true \
+			--image-tag-mutability MUTABLE \
+			>/dev/null 2>&1; \
+		echo "       Created (scanOnPush=true)."; \
+		aws ecr put-lifecycle-policy \
+			--repository-name $(ECR_REPO_NAME) \
+			--region $(AWS_REGION) \
+			--lifecycle-policy-text '{"rules":[{"rulePriority":1,"description":"Keep last 5 images","selection":{"tagStatus":"any","countType":"imageCountMoreThan","countNumber":5},"action":{"type":"expire"}}]}' \
+			>/dev/null 2>&1; \
+		echo "       Lifecycle policy applied."; \
+	fi; \
+	echo ""; \
+	\
+	AWS_ACCOUNT_ID=$$(aws sts get-caller-identity --query Account --output text); \
+	ECR_URI="$$AWS_ACCOUNT_ID.dkr.ecr.$(AWS_REGION).amazonaws.com/$(ECR_REPO_NAME)"; \
+	aws ecr get-login-password --region $(AWS_REGION) | $$CMD login --username AWS --password-stdin $$AWS_ACCOUNT_ID.dkr.ecr.$(AWS_REGION).amazonaws.com; \
+	echo ""; \
+	\
+	echo "[3/5] Building + pushing TAC server image..."; \
+	bash scripts/build-wheels.sh; \
+	uv export --no-hashes --no-emit-project | grep -v "^tac-aws @" | grep -v "^twilio-agent-connect @" > requirements.txt; \
+	$$CMD build --platform linux/amd64 -f tac_server/Dockerfile -t $(ECR_REPO_NAME):tac-server .; \
+	$$CMD tag $(ECR_REPO_NAME):tac-server $$ECR_URI:tac-server; \
+	$$CMD push $$ECR_URI:tac-server; \
+	echo ""; \
+	\
+	echo "[4/5] Building + pushing dashboard image..."; \
+	$$CMD build --platform linux/amd64 -t $(ECR_REPO_NAME):dashboard dashboard/; \
+	$$CMD tag $(ECR_REPO_NAME):dashboard $$ECR_URI:dashboard; \
+	$$CMD push $$ECR_URI:dashboard; \
+	echo ""; \
+	\
+	echo "[5/5] Deploying ServerCustomDomain stack..."; \
+	cd $(CDK_DIR) && npm install --silent && npx cdk deploy $(PROJECT_NAME)-ServerCustomDomain --require-approval never; \
+	echo ""; \
+	\
+	echo "##############################################################"; \
+	echo "#  SkyOwl Airlines - Custom Domain Deployment Complete"; \
+	echo "##############################################################"; \
+	echo "#"; \
+	echo "#  TAC Server:  https://$$FULL_DOMAIN"; \
+	echo "#  Dashboard:   https://$$FULL_DOMAIN/dashboard"; \
+	echo "#"; \
+	echo "#  NEXT STEPS:"; \
+	echo "#    1. Go to Twilio Console > Phone Numbers > Active Numbers"; \
+	echo "#    2. Click your number: $(TWILIO_TAC_PHONE_NUMBER)"; \
+	echo "#    3. Under \"Voice Configuration\", set webhook to:"; \
+	echo "#         https://$$FULL_DOMAIN/twiml"; \
+	echo "#    4. Call your Twilio number to start a conversation"; \
+	echo "#"; \
+	echo "##############################################################"; \
+	echo ""
 
-destroy: ## Tear down all AWS resources (CloudFormation stacks)
+# =============================================================================
+# Destroy
+# =============================================================================
+
+destroy-cloudfront: ## Remove ServerCloudFront stack
+	@echo ""
+	@echo "[WARN] This will destroy:"
+	@echo "         - $(PROJECT_NAME)-ServerCloudFront stack"
+	@echo "           (ECS cluster + ALB + CloudFront + TAC server + Dashboard)"
+	@echo ""
+	@printf "Continue? [y/N]: " && read ans && [ "$$ans" = "y" ] || (echo "[INFO] Aborted."; exit 1)
+	@echo ""
+	@if aws cloudformation describe-stacks --stack-name $(PROJECT_NAME)-ServerCloudFront --region $(AWS_REGION) &>/dev/null; then \
+		echo "[INFO] Deleting $(PROJECT_NAME)-ServerCloudFront..."; \
+		echo "[INFO] CloudFront distributions take a few minutes to delete."; \
+		aws cloudformation delete-stack --stack-name $(PROJECT_NAME)-ServerCloudFront --region $(AWS_REGION); \
+		aws cloudformation wait stack-delete-complete --stack-name $(PROJECT_NAME)-ServerCloudFront --region $(AWS_REGION); \
+		echo "[INFO] Deleted."; \
+	else \
+		echo "[INFO] $(PROJECT_NAME)-ServerCloudFront: not found, skipping."; \
+	fi
+	@echo ""
+
+destroy-custom-domain: ## Remove ServerCustomDomain stack
+	@echo ""
+	@echo "[WARN] This will destroy:"
+	@echo "         - $(PROJECT_NAME)-ServerCustomDomain stack"
+	@echo "           (ECS cluster + ALB + Route53 + ACM + TAC server + Dashboard)"
+	@echo ""
+	@printf "Continue? [y/N]: " && read ans && [ "$$ans" = "y" ] || (echo "[INFO] Aborted."; exit 1)
+	@echo ""
+	@if aws cloudformation describe-stacks --stack-name $(PROJECT_NAME)-ServerCustomDomain --region $(AWS_REGION) &>/dev/null; then \
+		echo "[INFO] Deleting $(PROJECT_NAME)-ServerCustomDomain..."; \
+		aws cloudformation delete-stack --stack-name $(PROJECT_NAME)-ServerCustomDomain --region $(AWS_REGION); \
+		aws cloudformation wait stack-delete-complete --stack-name $(PROJECT_NAME)-ServerCustomDomain --region $(AWS_REGION); \
+		echo "[INFO] Deleted."; \
+	else \
+		echo "[INFO] $(PROJECT_NAME)-ServerCustomDomain: not found, skipping."; \
+	fi
+	@echo ""
+
+destroy-aws: ## Tear down ALL AWS resources
+	@echo ""
+	@echo "[WARN] This will destroy the following AWS resources:"
+	@echo "         - $(PROJECT_NAME)-ServerCloudFront stack (ECS + ALB + CloudFront)"
+	@echo "         - $(PROJECT_NAME)-ServerCustomDomain stack (ECS + ALB + Route53 + ACM)"
+	@echo "         - $(ECR_REPO_NAME) ECR repository (all images)"
+	@echo "         - $(PROJECT_NAME)-Data stack (DynamoDB tables + IAM)"
+	@echo "         - AgentCore stack (agent runtimes + memory)"
+	@echo ""
+	@printf "Continue? [y/N]: " && read ans && [ "$$ans" = "y" ] || (echo "[INFO] Aborted."; exit 1)
+	@echo ""
 	@echo "[INFO] Tearing down AWS resources..."
 	@echo ""
-	@# Custom Domain stack
-	@if aws cloudformation describe-stacks --stack-name $(PROJECT_NAME)-CustomDomain --region $(AWS_REGION) &>/dev/null; then \
-		echo "[INFO] Deleting $(PROJECT_NAME)-CustomDomain..."; \
-		aws cloudformation delete-stack --stack-name $(PROJECT_NAME)-CustomDomain --region $(AWS_REGION); \
-		aws cloudformation wait stack-delete-complete --stack-name $(PROJECT_NAME)-CustomDomain --region $(AWS_REGION); \
+	@# ServerCloudFront
+	@if aws cloudformation describe-stacks --stack-name $(PROJECT_NAME)-ServerCloudFront --region $(AWS_REGION) &>/dev/null; then \
+		echo "[INFO] Deleting $(PROJECT_NAME)-ServerCloudFront..."; \
+		echo "[INFO] CloudFront distributions take a few minutes to delete."; \
+		aws cloudformation delete-stack --stack-name $(PROJECT_NAME)-ServerCloudFront --region $(AWS_REGION); \
+		aws cloudformation wait stack-delete-complete --stack-name $(PROJECT_NAME)-ServerCloudFront --region $(AWS_REGION); \
 		echo "[INFO]   Deleted."; \
 	else \
-		echo "[INFO] $(PROJECT_NAME)-CustomDomain: not found, skipping."; \
+		echo "[INFO] $(PROJECT_NAME)-ServerCloudFront: not found, skipping."; \
 	fi
-	@# Container stack
-	@if aws cloudformation describe-stacks --stack-name $(PROJECT_NAME)-Container --region $(AWS_REGION) &>/dev/null; then \
-		echo "[INFO] Deleting $(PROJECT_NAME)-Container..."; \
-		aws cloudformation delete-stack --stack-name $(PROJECT_NAME)-Container --region $(AWS_REGION); \
-		aws cloudformation wait stack-delete-complete --stack-name $(PROJECT_NAME)-Container --region $(AWS_REGION); \
+	@# ServerCustomDomain
+	@if aws cloudformation describe-stacks --stack-name $(PROJECT_NAME)-ServerCustomDomain --region $(AWS_REGION) &>/dev/null; then \
+		echo "[INFO] Deleting $(PROJECT_NAME)-ServerCustomDomain..."; \
+		aws cloudformation delete-stack --stack-name $(PROJECT_NAME)-ServerCustomDomain --region $(AWS_REGION); \
+		aws cloudformation wait stack-delete-complete --stack-name $(PROJECT_NAME)-ServerCustomDomain --region $(AWS_REGION); \
 		echo "[INFO]   Deleted."; \
 	else \
-		echo "[INFO] $(PROJECT_NAME)-Container: not found, skipping."; \
+		echo "[INFO] $(PROJECT_NAME)-ServerCustomDomain: not found, skipping."; \
 	fi
+	@# ECR repo
+	@aws ecr delete-repository --repository-name $(ECR_REPO_NAME) --region $(AWS_REGION) --force >/dev/null 2>&1 \
+		&& echo "[INFO] Deleted ECR repo: $(ECR_REPO_NAME)" || true
 	@# Data stack
 	@if aws cloudformation describe-stacks --stack-name $(PROJECT_NAME)-Data --region $(AWS_REGION) &>/dev/null; then \
 		echo "[INFO] Deleting $(PROJECT_NAME)-Data..."; \
@@ -243,32 +470,44 @@ destroy: ## Tear down all AWS resources (CloudFormation stacks)
 	fi
 	@echo ""
 	@echo "[INFO] All AWS resources destroyed."
-	@echo "[INFO]"
-	@echo "[INFO] Note: Twilio resources are NOT deleted (Memory Store, CI, Maestro)."
-	@echo "[INFO] To delete them, use the Twilio Console or API."
-	@echo "[INFO] To remove local agentcore state: rm -rf infra/$(PROJECT_NAME)/"
+	@echo "[INFO] To remove local AgentCore state: rm -rf infra/$(PROJECT_NAME)/"
+
+destroy-twilio: ## Tear down Twilio resources (Memory, CI, Maestro)
+	@bash scripts/destroy-twilio.sh
+
+# =============================================================================
+# Help
+# =============================================================================
 
 help: ## Show all targets with workflow guidance
 	@printf "\n"
 	@printf "Twilio TAC + AgentCore Reference Architecture\n"
 	@printf "\n"
-	@printf "  Setup (run once, in order):\n"
-	@printf "    \033[36m%-20s\033[0m %s\n" "setup"                "Check prerequisites, configure .env, install dependencies"
-	@printf "    \033[36m%-20s\033[0m %s\n" "setup-agentcore"      "Create AgentCore project, deploy agents, sync ARNs"
-	@printf "    \033[36m%-20s\033[0m %s\n" "setup-twilio-tac"     "Create Twilio resources (Memory + CI + Maestro)"
-	@printf "    \033[36m%-20s\033[0m %s\n" "deploy-application"   "DynamoDB tables + IAM policies + seed test data"
+	@printf "  Setup (run once):\n"
+	@printf "    \033[36m%-28s\033[0m %s\n" "setup-environment"       "Validate prereqs, install deps, check creds"
+	@printf "    \033[36m%-28s\033[0m %s\n" "setup-twilio"            "Create Twilio resources (Memory + CI + Maestro)"
+	@printf "    \033[36m%-28s\033[0m %s\n" "setup-aws"               "Deploy AgentCore agents + DynamoDB + seed data"
 	@printf "\n"
-	@printf "  Run (choose one or any/all options):\n"
-	@printf "    \033[36m%-20s\033[0m %s\n" "dev-all"              "DEV-local: agent + TAC server locally (port 8010) + test client"
-	@printf "    \033[36m%-20s\033[0m %s\n" "prod-ngrok"           "PROD-ngrok: TAC server locally (port 8000) + ngrok + deployed agents"
-	@printf "    \033[36m%-20s\033[0m %s\n" "prod"                 "PROD: full production deploy (runs deploy-image + deploy-custom-domain)"
+	@printf "  Run (choose one or both):\n"
+	@printf "    \033[36m%-28s\033[0m %s\n" "run-ngrok"               "TAC server + dashboard locally + ngrok tunnel"
+	@printf "    \033[36m%-28s\033[0m %s\n" "run-cloudfront"          "AWS deploy with CloudFront (no custom domain needed)"
+	@printf "    \033[36m%-28s\033[0m %s\n" "run-custom-domain"       "AWS deploy with custom domain (Route53 + ACM)"
 	@printf "\n"
-	@printf "  Utilities:\n"
-	@printf "    \033[36m%-20s\033[0m %s\n" "deploy-image"         "Build + push Docker image to ECR (creates ECR on first run)"
-	@printf "    \033[36m%-20s\033[0m %s\n" "deploy-custom-domain" "Deploy ECS + ALB + Route53 (requires hosted zone in .env)"
-	@printf "    \033[36m%-20s\033[0m %s\n" "destroy"              "Tear down all AWS resources"
-	@printf "    \033[36m%-20s\033[0m %s\n" "help"                 "Show this help"
+	@printf "  Destroy:\n"
+	@printf "    \033[36m%-28s\033[0m %s\n" "destroy-cloudfront"      "Remove ServerCloudFront stack"
+	@printf "    \033[36m%-28s\033[0m %s\n" "destroy-custom-domain"   "Remove ServerCustomDomain stack"
+	@printf "    \033[36m%-28s\033[0m %s\n" "destroy-aws"             "Tear down ALL AWS resources"
+	@printf "    \033[36m%-28s\033[0m %s\n" "destroy-twilio"          "Tear down Twilio resources (Memory, CI, Maestro)"
+	@printf "    \033[36m%-28s\033[0m %s\n" "help"                    "Show this help"
 	@printf "\n"
-	@printf "  Note: dev-all, prod-ngrok, and prod are independent ways to run the project.\n"
-	@printf "  Flows: DEV-local | PROD-ngrok | PROD — see README.md\n"
+	@printf "  Quick Start:\n"
+	@printf "    1. cp .env.example .env     (fill: ACCOUNT_SID, AUTH_TOKEN, PHONE_NUMBER)\n"
+	@printf "    2. make setup-environment\n"
+	@printf "    3. make setup-twilio\n"
+	@printf "    4. make setup-aws\n"
+	@printf "\n"
+	@printf "    Then choose one:\n"
+	@printf "      make run-ngrok            (local + ngrok, recommended for workshops)\n"
+	@printf "      make run-cloudfront       (AWS production, no custom domain needed)\n"
+	@printf "      make run-custom-domain    (AWS production with custom domain)\n"
 	@printf "\n"
