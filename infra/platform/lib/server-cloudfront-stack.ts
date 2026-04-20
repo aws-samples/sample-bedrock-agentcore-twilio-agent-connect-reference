@@ -56,6 +56,8 @@ export interface ServerCloudFrontStackProps extends StackProps {
   ecrRepoName: string;
   tacServerEnv: Record<string, string>;
   dashboardEnv: Record<string, string>;
+  /** AgentCore Runtime ARN for the voice concierge agent (scoped IAM) */
+  voiceConciergeRuntimeArn: string;
 }
 
 export class ServerCloudFrontStack extends Stack {
@@ -66,7 +68,7 @@ export class ServerCloudFrontStack extends Stack {
   ) {
     super(scope, id, props);
 
-    const { projectName, ecrRepoName, tacServerEnv, dashboardEnv } = props;
+    const { projectName, ecrRepoName, tacServerEnv, dashboardEnv, voiceConciergeRuntimeArn } = props;
 
     // -----------------------------------------------------------------
     // VPC — default VPC (reference architecture simplicity)
@@ -157,8 +159,8 @@ export class ServerCloudFrontStack extends Stack {
     tacServerTaskRole.addToPrincipalPolicy(
       new iam.PolicyStatement({
         effect: iam.Effect.ALLOW,
-        actions: ["bedrock-agentcore:*"],
-        resources: ["*"],
+        actions: ["bedrock-agentcore:InvokeAgentRuntime"],
+        resources: [voiceConciergeRuntimeArn],
       })
     );
 

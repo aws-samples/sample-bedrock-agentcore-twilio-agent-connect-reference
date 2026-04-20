@@ -96,6 +96,7 @@ new ServerCloudFrontStack(app, `${projectName}-ServerCloudFront`, {
   ecrRepoName,
   tacServerEnv,
   dashboardEnv,
+  voiceConciergeRuntimeArn: envConfig.VOICE_CONCIERGE_RUNTIME_ARN,
 });
 
 // ---------------------------------------------------------------------------
@@ -121,5 +122,6 @@ if (hostedZoneId && hostedZoneName && customDomainSubdomain) {
     domainName: fullDomain,
     hostedZoneId,
     hostedZoneName,
+    voiceConciergeRuntimeArn: envConfig.VOICE_CONCIERGE_RUNTIME_ARN,
   });
 }

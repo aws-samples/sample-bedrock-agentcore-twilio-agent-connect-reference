@@ -55,6 +55,8 @@ export interface ServerCustomDomainStackProps extends StackProps {
   domainName: string;
   hostedZoneId: string;
   hostedZoneName: string;
+  /** AgentCore Runtime ARN for the voice concierge agent (scoped IAM) */
+  voiceConciergeRuntimeArn: string;
 }
 
 export class ServerCustomDomainStack extends Stack {
@@ -73,6 +75,7 @@ export class ServerCustomDomainStack extends Stack {
       domainName,
       hostedZoneId,
       hostedZoneName,
+      voiceConciergeRuntimeArn,
     } = props;
 
     // -----------------------------------------------------------------
@@ -180,8 +183,8 @@ export class ServerCustomDomainStack extends Stack {
     tacService.taskDefinition.taskRole.addToPrincipalPolicy(
       new iam.PolicyStatement({
         effect: iam.Effect.ALLOW,
-        actions: ["bedrock-agentcore:*"],
-        resources: ["*"],
+        actions: ["bedrock-agentcore:InvokeAgentRuntime"],
+        resources: [voiceConciergeRuntimeArn],
       })
     );
 
