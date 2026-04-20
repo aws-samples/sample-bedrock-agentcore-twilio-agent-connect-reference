@@ -1,0 +1,645 @@
+"""
+Dashboard FastAPI application — API routes and HTML serving.
+
+Routes:
+    GET /                                    → redirect to /dashboard
+    GET /dashboard                           → HTML page (Twilio-styled, tabbed)
+    GET /api/tables                          → DynamoDB reservations + flights
+    GET /api/active-calls                    → Maestro active conversations
+    GET /api/config                          → Dashboard configuration
+    GET /api/twilio/{profile_id}             → All Twilio product data for a profile
+    GET /api/twilio/conversation/{id}/messages → Messages for a specific conversation
+"""
+
+import logging
+import os
+from typing import Any
+
+import boto3
+import httpx
+from fastapi import FastAPI
+from fastapi.responses import HTMLResponse, RedirectResponse
+
+from dashboard.templates import get_dashboard_html
+
+logger = logging.getLogger(__name__)
+
+# ---------------------------------------------------------------------------
+# Configuration from environment
+# ---------------------------------------------------------------------------
+
+PROJECT_NAME = os.environ.get("PROJECT_NAME", "SkyOwlSierra")
+AWS_REGION = os.environ.get("AWS_REGION", "us-east-1")
+PHONE_NUMBER = os.environ.get("TWILIO_TAC_PHONE_NUMBER", "")
+CONVERSATION_CONFIG_ID = os.environ.get("TWILIO_TAC_CONVERSATION_CONFIGURATION_ID", "")
+
+# Twilio API auth for Maestro/Memora calls
+TWILIO_API_KEY = os.environ.get("TWILIO_TAC_API_KEY", "")
+TWILIO_API_TOKEN = os.environ.get("TWILIO_TAC_API_TOKEN", "")
+MEMORY_STORE_ID = os.environ.get("TWILIO_TAC_MEMORY_STORE_ID", "")
+
+RESERVATIONS_TABLE = f"{PROJECT_NAME}Reservations"
+FLIGHTS_TABLE = f"{PROJECT_NAME}Flights"
+
+TWILIO_AUTH = (TWILIO_API_KEY, TWILIO_API_TOKEN)
+MEMORY_BASE = "https://memory.twilio.com/v1"
+MAESTRO_BASE = "https://conversations.twilio.com/v2"
+
+# ---------------------------------------------------------------------------
+# AWS clients
+# ---------------------------------------------------------------------------
+
+dynamodb = boto3.resource("dynamodb", region_name=AWS_REGION)
+logs_client = boto3.client("logs", region_name=AWS_REGION)
+
+# ---------------------------------------------------------------------------
+# Log group discovery (runs once at startup)
+# ---------------------------------------------------------------------------
+
+# TAC Server: predictable log group name (matches CDK convention /ecs/{PROJECT_NAME}-tac-server)
+TAC_SERVER_LOG_GROUP = f"/ecs/{PROJECT_NAME}-tac-server"
+logger.info(f"TAC server log group: {TAC_SERVER_LOG_GROUP}")
+
+# Agent: derive from VOICE_CONCIERGE_RUNTIME_ARN
+AGENT_LOG_GROUP = ""
+_runtime_arn = os.environ.get("VOICE_CONCIERGE_RUNTIME_ARN", "")
+if _runtime_arn:
+    _runtime_id = _runtime_arn.split("/")[-1]
+    AGENT_LOG_GROUP = f"/aws/bedrock-agentcore/runtimes/{_runtime_id}-DEFAULT"
+    logger.info(f"Agent log group: {AGENT_LOG_GROUP}")
+
+# ---------------------------------------------------------------------------
+# FastAPI app
+# ---------------------------------------------------------------------------
+
+app = FastAPI(title="SkyOwl Dashboard", docs_url=None, redoc_url=None)
+
+
+@app.get("/", include_in_schema=False)
+async def root():
+    """Redirect root to dashboard."""
+    return RedirectResponse(url="/dashboard")
+
+
+@app.get("/dashboard", response_class=HTMLResponse)
+async def dashboard():
+    """Serve the dashboard HTML page."""
+    config = {
+        "project_name": PROJECT_NAME,
+        "phone_number": PHONE_NUMBER,
+        "reservations_table": RESERVATIONS_TABLE,
+        "flights_table": FLIGHTS_TABLE,
+    }
+    return get_dashboard_html(config)
+
+
+@app.get("/dashboard/health")
+async def health():
+    """Health check for ALB target group."""
+    return {"status": "healthy"}
+
+
+@app.get("/dashboard/api/tables")
+async def get_tables():
+    """Scan DynamoDB reservations and flights tables."""
+    try:
+        res_table = dynamodb.Table(RESERVATIONS_TABLE)
+        flights_table = dynamodb.Table(FLIGHTS_TABLE)
+
+        res_items = res_table.scan().get("Items", [])
+        flight_items = flights_table.scan().get("Items", [])
+
+        res_items.sort(key=lambda x: x.get("confirmation_code", ""))
+        flight_items.sort(key=lambda x: x.get("flight_number", ""))
+
+        return {
+            "reservations": _clean_dynamo_items(res_items),
+            "flights": _clean_dynamo_items(flight_items),
+        }
+    except Exception as e:
+        logger.error(f"Failed to scan DynamoDB: {e}")
+        return {"reservations": [], "flights": [], "error": str(e)}
+
+
+@app.get("/dashboard/api/active-calls")
+async def get_active_calls():
+    """List active Maestro conversations with caller profile IDs."""
+    if not TWILIO_API_KEY or not TWILIO_API_TOKEN:
+        return {"calls": [], "count": 0, "error": "Twilio credentials not configured"}
+
+    try:
+        async with httpx.AsyncClient() as client:
+            response = await client.get(
+                f"{MAESTRO_BASE}/Conversations",
+                params={"status": "ACTIVE"},
+                auth=TWILIO_AUTH,
+                timeout=5.0,
+            )
+            response.raise_for_status()
+            data = response.json()
+
+            # Filter to only our Maestro config (shared Twilio accounts may have
+            # active conversations from other projects)
+            conversations = data.get("conversations", [])
+            if CONVERSATION_CONFIG_ID:
+                conversations = [
+                    c for c in conversations if c.get("configurationId") == CONVERSATION_CONFIG_ID
+                ]
+
+            calls = []
+            for conv in conversations:
+                conv_id = conv.get("id", "")
+
+                profile_id = None
+                try:
+                    p_resp = await client.get(
+                        f"{MAESTRO_BASE}/Conversations/{conv_id}/Participants",
+                        auth=TWILIO_AUTH,
+                        timeout=3.0,
+                    )
+                    if p_resp.status_code == 200:
+                        for p in p_resp.json().get("participants", []):
+                            if p.get("type") == "CUSTOMER":
+                                profile_id = p.get("profileId")
+                                break
+                except Exception:
+                    pass
+
+                calls.append(
+                    {
+                        "conversation_id": conv_id,
+                        "profile_id": profile_id,
+                        "status": conv.get("status", ""),
+                        "created_at": conv.get("createdAt", ""),
+                    }
+                )
+
+            return {"calls": calls, "count": len(calls)}
+    except Exception as e:
+        logger.error(f"Failed to list active calls: {e}")
+        return {"calls": [], "count": 0, "error": str(e)}
+
+
+@app.get("/dashboard/api/config")
+async def get_config():
+    """Return dashboard configuration for the frontend."""
+    return {
+        "project_name": PROJECT_NAME,
+        "phone_number": PHONE_NUMBER,
+    }
+
+
+# ---------------------------------------------------------------------------
+# AWS Infrastructure API — CloudWatch Logs
+# ---------------------------------------------------------------------------
+
+
+@app.get("/dashboard/api/logs/server")
+async def get_server_logs(minutes: int = 5):
+    """Fetch TAC server logs from CloudWatch.
+
+    Filters out health checks and scanner noise.
+    """
+    if not TAC_SERVER_LOG_GROUP:
+        return {"logs": [], "log_group": "", "error": "TAC server log group not discovered"}
+
+    try:
+        import asyncio
+        import time as _time
+
+        start_time = int((_time.time() - minutes * 60) * 1000)
+
+        response = await asyncio.to_thread(
+            logs_client.filter_log_events,
+            logGroupName=TAC_SERVER_LOG_GROUP,
+            startTime=start_time,
+            limit=200,
+            filterPattern='-"GET /health" -"404 Not Found" -"GET /docs" -"GET /openapi.json" -"GET /redoc"',
+        )
+
+        logs = []
+        for event in response.get("events", []):
+            msg = event.get("message", "").strip()
+            if not msg:
+                continue
+            logs.append(
+                {
+                    "timestamp": event.get("timestamp", 0),
+                    "message": msg,
+                }
+            )
+
+        return {"logs": logs, "log_group": TAC_SERVER_LOG_GROUP, "count": len(logs)}
+    except Exception as e:
+        logger.warning(f"Failed to fetch server logs: {e}")
+        return {"logs": [], "log_group": TAC_SERVER_LOG_GROUP, "error": str(e)}
+
+
+@app.get("/dashboard/api/logs/agent")
+async def get_agent_logs(minutes: int = 5):
+    """Fetch AgentCore agent logs from CloudWatch.
+
+    Filters out botocore, startup, and instrumentation noise.
+    """
+    if not AGENT_LOG_GROUP:
+        return {"logs": [], "log_group": "", "error": "Agent log group not configured"}
+
+    try:
+        import asyncio
+        import time as _time
+
+        start_time = int((_time.time() - minutes * 60) * 1000)
+
+        response = await asyncio.to_thread(
+            logs_client.filter_log_events,
+            logGroupName=AGENT_LOG_GROUP,
+            startTime=start_time,
+            limit=200,
+        )
+
+        logs = []
+        # Filter out noisy lines
+        skip_prefixes = (
+            "INFO:botocore",
+            "DEBUG:botocore",
+            "WARNING:opentelemetry",
+            "INFO:     Started server",
+            "INFO:     Waiting for application",
+            "INFO:     Application startup",
+        )
+        for event in response.get("events", []):
+            msg = event.get("message", "").strip()
+            if not msg:
+                continue
+            # Agent logs can be tab-delimited multi-line — split and filter
+            lines = msg.split("\t")
+            for line in lines:
+                line = line.strip()
+                if not line or any(line.startswith(p) for p in skip_prefixes):
+                    continue
+                logs.append(
+                    {
+                        "timestamp": event.get("timestamp", 0),
+                        "message": line,
+                    }
+                )
+
+        return {"logs": logs, "log_group": AGENT_LOG_GROUP, "count": len(logs)}
+    except Exception as e:
+        logger.warning(f"Failed to fetch agent logs: {e}")
+        return {"logs": [], "log_group": AGENT_LOG_GROUP, "error": str(e)}
+
+
+# ---------------------------------------------------------------------------
+# Twilio Products API — Memory + Orchestration + Intelligence
+# ---------------------------------------------------------------------------
+
+
+@app.get("/dashboard/api/twilio/{profile_id}")
+async def get_twilio_data(profile_id: str):
+    """Fetch all Twilio product data for a profile.
+
+    1. Profile traits (Memora)
+    2. Memory recall — observations, summaries
+    3. Conversations list (Maestro) — filtered by profileId + configurationId
+    4. Participants + messages for the most recent conversation
+    5. Conversation Intelligence — operator results for last 2 conversations
+    """
+    if not TWILIO_API_KEY or not TWILIO_API_TOKEN or not MEMORY_STORE_ID:
+        return {"error": "Twilio credentials or Memory Store ID not configured"}
+
+    try:
+        async with httpx.AsyncClient() as client:
+            # 1. Profile traits
+            traits = {}
+            try:
+                t_resp = await client.get(
+                    f"{MEMORY_BASE}/Stores/{MEMORY_STORE_ID}/Profiles/{profile_id}",
+                    params={"traitGroups": "Contact,Preferences"},
+                    auth=TWILIO_AUTH,
+                    timeout=5.0,
+                )
+                if t_resp.status_code == 200:
+                    traits = t_resp.json().get("traits", {})
+            except Exception as e:
+                logger.warning(f"Failed to fetch profile traits: {e}")
+
+            # 2. Memory recall — observations + summaries
+            observations = []
+            summaries = []
+            try:
+                r_resp = await client.post(
+                    f"{MEMORY_BASE}/Stores/{MEMORY_STORE_ID}/Profiles/{profile_id}/Recall",
+                    auth=TWILIO_AUTH,
+                    json={},
+                    timeout=10.0,
+                )
+                if r_resp.status_code == 200:
+                    recall = r_resp.json()
+                    observations = [
+                        {"content": o.get("content", ""), "id": o.get("id", "")}
+                        for o in recall.get("observations", [])
+                    ]
+                    summaries = [
+                        {
+                            "content": s.get("content", ""),
+                            "conversation_id": s.get("conversationId", ""),
+                            "id": s.get("id", ""),
+                        }
+                        for s in recall.get("summaries", [])
+                    ]
+            except Exception as e:
+                logger.warning(f"Failed to recall memory: {e}")
+
+            # 3. Conversations list from Maestro — filtered by profileId, paginated
+            #    Then client-side filter by configurationId (shared Twilio accounts)
+            all_maestro_convs = []
+            try:
+                # Single call — no pagination. The Maestro profileId filter
+                # doesn't reliably filter server-side, and pagination loops
+                # infinitely. pageSize=100 captures all recent conversations
+                # in one request; we filter by configurationId client-side.
+                c_resp = await client.get(
+                    f"{MAESTRO_BASE}/Conversations",
+                    params={
+                        "status": ["CLOSED", "ACTIVE"],
+                        "profileId": profile_id,
+                        "pageSize": 100,
+                    },
+                    auth=TWILIO_AUTH,
+                    timeout=10.0,
+                )
+                if c_resp.status_code == 200:
+                    all_maestro_convs = c_resp.json().get("conversations", [])
+            except Exception as e:
+                logger.warning(f"Failed to list conversations: {e}")
+
+            # Filter to our Maestro config
+            if CONVERSATION_CONFIG_ID:
+                our_convs = [
+                    c
+                    for c in all_maestro_convs
+                    if c.get("configurationId") == CONVERSATION_CONFIG_ID
+                ]
+            else:
+                our_convs = all_maestro_convs
+
+            # Build conversation details (sorted most recent first)
+            our_convs.sort(key=lambda x: x.get("createdAt", ""), reverse=True)
+
+            conversations = []
+            for conv in our_convs:
+                cid = conv.get("id", "")
+
+                # Get participants for channel info (only for first 5 to limit API calls)
+                channel = "UNKNOWN"
+                participant_count = 0
+                participants = []
+                if len(conversations) < 5:
+                    try:
+                        p_resp = await client.get(
+                            f"{MAESTRO_BASE}/Conversations/{cid}/Participants",
+                            auth=TWILIO_AUTH,
+                            timeout=3.0,
+                        )
+                        if p_resp.status_code == 200:
+                            parts = p_resp.json().get("participants", [])
+                            participant_count = len(parts)
+                            for p in parts:
+                                addr = p.get("addresses", [{}])
+                                ch = addr[0].get("channel", "") if addr else ""
+                                if ch:
+                                    channel = ch
+                                participants.append(
+                                    {
+                                        "type": p.get("type", ""),
+                                        "profile_id": p.get("profileId"),
+                                        "address": addr[0].get("address", "") if addr else "",
+                                        "channel": ch,
+                                    }
+                                )
+                    except Exception:
+                        pass
+
+                # Count messages (only for first 5)
+                message_count = 0
+                if len(conversations) < 5:
+                    try:
+                        m_resp = await client.get(
+                            f"{MAESTRO_BASE}/Conversations/{cid}/Communications",
+                            auth=TWILIO_AUTH,
+                            timeout=3.0,
+                        )
+                        if m_resp.status_code == 200:
+                            message_count = len(m_resp.json().get("communications", []))
+                    except Exception:
+                        pass
+
+                conversations.append(
+                    {
+                        "conversation_id": cid,
+                        "status": conv.get("status", ""),
+                        "created_at": conv.get("createdAt", ""),
+                        "channel": channel,
+                        "participant_count": participant_count,
+                        "participants": participants,
+                        "message_count": message_count,
+                    }
+                )
+
+            # 4. Messages for the most recent conversation
+            recent_messages = []
+            if conversations:
+                most_recent_id = conversations[0]["conversation_id"]
+                recent_messages = await _fetch_messages(client, most_recent_id)
+
+            # Determine unique channels
+            channels = list(set(c["channel"] for c in conversations if c["channel"] != "UNKNOWN"))
+
+            # 5. Conversation Intelligence — operator results for last 2 conversations
+            intelligence_conversations = []
+            for conv in conversations[:2]:
+                ci = await _fetch_intelligence(
+                    client,
+                    conv["conversation_id"],
+                    CONVERSATION_CONFIG_ID,
+                )
+                if ci:
+                    intelligence_conversations.append(
+                        {
+                            "conversation_id": conv["conversation_id"],
+                            "summary": ci["summary"],
+                            "sentiments": ci["sentiments"],
+                            "stats": ci["stats"],
+                        }
+                    )
+
+            return {
+                "profile_id": profile_id,
+                "memory": {
+                    "traits": traits,
+                    "observations": observations,
+                    "summaries": summaries,
+                    "stats": {
+                        "observations": len(observations),
+                        "summaries": len(summaries),
+                    },
+                },
+                "orchestration": {
+                    "conversations": conversations,
+                    "recent_messages": recent_messages,
+                    "stats": {
+                        "conversations": len(conversations),
+                        "channels": channels or ["N/A"],
+                    },
+                },
+                "intelligence": {
+                    "total_conversations": len(conversations),
+                    "conversations": intelligence_conversations,
+                },
+            }
+    except Exception as e:
+        logger.error(f"Failed to fetch Twilio data for {profile_id}: {e}")
+        return {"error": str(e)}
+
+
+@app.get("/dashboard/api/twilio/conversation/{conv_id}/messages")
+async def get_conversation_messages(conv_id: str):
+    """Fetch messages (Communications) for a specific conversation.
+
+    Lazy-loaded when user clicks a conversation row in the Orchestration panel.
+    """
+    if not TWILIO_API_KEY or not TWILIO_API_TOKEN:
+        return {"messages": [], "error": "Twilio credentials not configured"}
+
+    try:
+        async with httpx.AsyncClient() as client:
+            messages = await _fetch_messages(client, conv_id)
+            return {"conversation_id": conv_id, "messages": messages}
+    except Exception as e:
+        logger.error(f"Failed to fetch messages for {conv_id}: {e}")
+        return {"messages": [], "error": str(e)}
+
+
+async def _fetch_messages(client: httpx.AsyncClient, conv_id: str) -> list[dict]:
+    """Fetch and parse Communications for a conversation."""
+    try:
+        resp = await client.get(
+            f"{MAESTRO_BASE}/Conversations/{conv_id}/Communications",
+            auth=TWILIO_AUTH,
+            timeout=5.0,
+        )
+        if resp.status_code != 200:
+            return []
+
+        messages = []
+        for comm in resp.json().get("communications", []):
+            author = comm.get("author", {})
+            content = comm.get("content", {})
+            text = content.get("text", "") if isinstance(content, dict) else ""
+
+            # Determine if AGENT or CUSTOMER based on participant address
+            # Agent address is the Twilio phone number, Customer is the caller
+            author_address = author.get("address", "")
+            author_type = "AGENT" if author_address == PHONE_NUMBER else "CUSTOMER"
+
+            messages.append(
+                {
+                    "author_type": author_type,
+                    "text": text,
+                    "address": author_address,
+                    "created_at": comm.get("createdAt", ""),
+                }
+            )
+
+        return messages
+    except Exception as e:
+        logger.warning(f"Failed to fetch messages for {conv_id}: {e}")
+        return []
+
+
+async def _fetch_intelligence(
+    client: httpx.AsyncClient,
+    conv_id: str,
+    maestro_config_id: str,
+) -> dict | None:
+    """Fetch Conversation Intelligence results for a conversation.
+
+    Uses GET /v3/OperatorResults?conversationId={conv_id} with pagination
+    to get all results. Separates sentiment (COMMUNICATION trigger) from
+    summary (CONVERSATION_END trigger).
+    """
+    try:
+        # Paginate through all operator results
+        all_items = []
+        params: dict[str, Any] = {"conversationId": conv_id, "pageSize": 100}
+        while True:
+            resp = await client.get(
+                "https://intelligence.twilio.com/v3/OperatorResults",
+                params=params,
+                auth=TWILIO_AUTH,
+                timeout=10.0,
+            )
+            if resp.status_code != 200:
+                break
+            data = resp.json()
+            all_items.extend(data.get("items", []))
+            next_token = data.get("meta", {}).get("nextToken")
+            if not next_token:
+                break
+            params["nextToken"] = next_token
+
+        if not all_items:
+            return None
+
+        sentiments = []
+        summary = None
+        counts = {"positive": 0, "neutral": 0, "negative": 0, "mixed": 0}
+
+        for item in all_items:
+            trigger = item.get("executionDetails", {}).get("trigger", {}).get("on", "")
+            result = item.get("result", {})
+
+            if trigger == "COMMUNICATION":
+                label = result.get("label", "neutral")
+                sentiments.append(
+                    {
+                        "label": label,
+                        "created_at": item.get("dateCreated", ""),
+                    }
+                )
+                if label in counts:
+                    counts[label] += 1
+
+            elif trigger == "CONVERSATION_END":
+                summary = result.get("text", "")
+
+        return {
+            "summary": summary,
+            "sentiments": sentiments,
+            "stats": counts,
+        }
+    except Exception as e:
+        logger.warning(f"Failed to fetch intelligence for {conv_id}: {e}")
+        return None
+
+
+# ---------------------------------------------------------------------------
+# Helpers
+# ---------------------------------------------------------------------------
+
+
+def _clean_dynamo_items(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Convert DynamoDB items to plain dicts (handle Decimal, sets, etc.)."""
+    import json
+    from decimal import Decimal
+
+    class DecimalEncoder(json.JSONEncoder):
+        def default(self, obj):
+            if isinstance(obj, Decimal):
+                return float(obj) if obj % 1 else int(obj)
+            if isinstance(obj, set):
+                return list(obj)
+            return super().default(obj)
+
+    return json.loads(json.dumps(items, cls=DecimalEncoder))
