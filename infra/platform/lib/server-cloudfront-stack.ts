@@ -1,5 +1,7 @@
+// Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
+// SPDX-License-Identifier: MIT-0
 /**
- * ServerCloudFront Stack — ECS + HTTP ALB + CloudFront + TAC server + Dashboard.
+ * ServerCloudFront Stack — Amazon ECS on Fargate + Application Load Balancer + Amazon CloudFront + TAC server + Dashboard.
  *
  * Self-contained single-stack deployment for the CloudFront flow.
  * One `cdk deploy` creates everything. No two-pass deploy needed.
@@ -20,7 +22,7 @@
  * reference the CloudFront domain before the ECS service is created.
  *
  * Resources created:
- *   - ECS Fargate cluster (default VPC)
+ *   - Amazon ECS cluster using AWS Fargate (default VPC)
  *   - Application Load Balancer (HTTP:80, internet-facing)
  *   - CloudFront distribution (HTTPS viewer, HTTP origin on ALB:80)
  *   - TAC server ECS service + task definition (port 8000)
@@ -156,6 +158,8 @@ export class ServerCloudFrontStack extends Stack {
       assumedBy: new iam.ServicePrincipal("ecs-tasks.amazonaws.com"),
     });
 
+    // Security: Scoped to specific runtime ARN (least privilege).
+    // AWS responsibility: AgentCore Runtime infrastructure. Customer responsibility: IAM scoping.
     tacServerTaskRole.addToPrincipalPolicy(
       new iam.PolicyStatement({
         effect: iam.Effect.ALLOW,
@@ -255,11 +259,16 @@ export class ServerCloudFrontStack extends Stack {
       })
     );
 
+    // Security: Scoped to project log groups. AWS responsibility: log infrastructure.
+    // Customer responsibility: access controls and retention policies. See SECURITY.md.
     dashboardTaskRole.addToPrincipalPolicy(
       new iam.PolicyStatement({
         effect: iam.Effect.ALLOW,
         actions: ["logs:DescribeLogGroups"],
-        resources: ["*"],
+        resources: [
+          `arn:aws:logs:${this.region}:${this.account}:log-group:/ecs/${projectName}*`,
+          `arn:aws:logs:${this.region}:${this.account}:log-group:/aws/bedrock-agentcore/*`,
+        ],
       })
     );
 

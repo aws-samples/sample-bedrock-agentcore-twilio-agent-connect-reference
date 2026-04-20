@@ -1,3 +1,5 @@
+# Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
+# SPDX-License-Identifier: MIT-0
 """
 SkyOwl Airlines Dashboard — Data viewer for demos.
 
@@ -27,4 +29,6 @@ from dashboard.app import app  # noqa: E402
 if __name__ == "__main__":
     port = int(os.environ.get("DASHBOARD_PORT", "8899"))
     print(f"SkyOwl Dashboard starting on http://localhost:{port}/dashboard")
+    # Security: Binds to 0.0.0.0 for ECS Fargate container networking — ALB forwards
+    # traffic to the container IP. Not exposed directly to the internet. See SECURITY.md.
     uvicorn.run(app, host="0.0.0.0", port=port, log_level="info")

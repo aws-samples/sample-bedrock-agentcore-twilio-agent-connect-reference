@@ -1,3 +1,5 @@
+# Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
+# SPDX-License-Identifier: MIT-0
 """
 Refund manager prompt — available if LLM-based evaluation is desired in the future.
 Currently unused since the refund-manager uses hardcoded policy logic.

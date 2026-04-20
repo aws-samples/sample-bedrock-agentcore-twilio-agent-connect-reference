@@ -2,6 +2,7 @@
 name = "voice-concierge"
 version = "0.1.0"
 description = "SkyOwl Airlines voice concierge agent"
+license = {text = "MIT-0"}
 requires-python = ">=3.12"
 dependencies = [
     "strands-agents",

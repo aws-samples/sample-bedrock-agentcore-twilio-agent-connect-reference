@@ -1,5 +1,7 @@
+// Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
+// SPDX-License-Identifier: MIT-0
 /**
- * ServerCustomDomain Stack — ECS + HTTPS ALB + Route53 + ACM + TAC server + Dashboard.
+ * ServerCustomDomain Stack — Amazon ECS on Fargate + Application Load Balancer + Amazon Route 53 + ACM + TAC server + Dashboard.
  *
  * Self-contained single-stack deployment for the custom domain flow.
  * One `cdk deploy` creates everything. No CloudFront needed.
@@ -15,8 +17,8 @@
  * Resources created:
  *   - ECS Fargate cluster (default VPC)
  *   - Application Load Balancer (HTTPS:443 + HTTP:80 redirect)
- *   - ACM certificate (DNS validated via Route53)
- *   - Route53 A record → ALB
+ *   - ACM certificate (DNS validated via Route 53)
+ *   - Route 53 A record → ALB
  *   - TAC server ECS service + task definition (port 8000)
  *   - Dashboard ECS service + task definition (port 8899)
  *   - ALB listener rule: /dashboard* → dashboard (priority 10)
@@ -26,7 +28,7 @@
  *
  * Prerequisites:
  *   - ECR repo with :tac-server and :dashboard images (created by Makefile)
- *   - Route53 hosted zone (Section 2 of .env)
+ *   - Route 53 hosted zone (Section 2 of .env)
  */
 
 import {
@@ -109,7 +111,7 @@ export class ServerCustomDomainStack extends Stack {
     });
 
     // -----------------------------------------------------------------
-    // Route53 + ACM
+    // Route 53 + ACM
     // -----------------------------------------------------------------
     const hostedZone = route53.HostedZone.fromHostedZoneAttributes(
       this,
@@ -130,7 +132,7 @@ export class ServerCustomDomainStack extends Stack {
     //
     // ApplicationLoadBalancedFargateService creates:
     //   ECS cluster, ALB (HTTPS:443 + HTTP:80 redirect), target group,
-    //   service, task definition, security groups, Route53 A record.
+    //   service, task definition, security groups, Route 53 A record.
     // -----------------------------------------------------------------
     const tacService = new ecsPatterns.ApplicationLoadBalancedFargateService(
       this,
@@ -180,6 +182,8 @@ export class ServerCustomDomainStack extends Stack {
     });
 
     // IAM: AgentCore access
+    // Security: Scoped to specific runtime ARN (least privilege).
+    // AWS responsibility: AgentCore Runtime infrastructure. Customer responsibility: IAM scoping.
     tacService.taskDefinition.taskRole.addToPrincipalPolicy(
       new iam.PolicyStatement({
         effect: iam.Effect.ALLOW,
@@ -208,11 +212,16 @@ export class ServerCustomDomainStack extends Stack {
       })
     );
 
+    // Security: Scoped to project log groups. AWS responsibility: log infrastructure.
+    // Customer responsibility: access controls and retention policies. See SECURITY.md.
     dashboardTaskRole.addToPrincipalPolicy(
       new iam.PolicyStatement({
         effect: iam.Effect.ALLOW,
         actions: ["logs:DescribeLogGroups"],
-        resources: ["*"],
+        resources: [
+          `arn:aws:logs:${this.region}:${this.account}:log-group:/ecs/${projectName}*`,
+          `arn:aws:logs:${this.region}:${this.account}:log-group:/aws/bedrock-agentcore/*`,
+        ],
       })
     );
 

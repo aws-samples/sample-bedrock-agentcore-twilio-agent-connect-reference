@@ -1,3 +1,6 @@
+# Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
+# SPDX-License-Identifier: MIT-0
+#
 # =============================================================================
 # SkyOwl Airlines Dashboard — Standalone Docker Image
 # =============================================================================
@@ -28,5 +31,9 @@ EXPOSE 8899
 # Health check for ALB target group
 HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
     CMD curl -sf http://localhost:8899/dashboard/health > /dev/null || exit 1
+
+# Security: Run as non-root user. See SECURITY.md.
+RUN groupadd -r appuser && useradd -r -g appuser -s /bin/false appuser
+USER appuser
 
 CMD ["python", "-m", "dashboard"]

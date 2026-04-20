@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
+# SPDX-License-Identifier: MIT-0
 # =============================================================================
 # Twilio TAC Resource Setup — API Key, Memory, Intelligence, Maestro
 # =============================================================================

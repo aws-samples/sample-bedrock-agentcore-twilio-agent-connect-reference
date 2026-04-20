@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
+# SPDX-License-Identifier: MIT-0
 # =============================================================================
 # Project Setup — Prerequisites Check, .env Validation, Dependency Install
 # =============================================================================
@@ -182,6 +184,11 @@ done
 PROJECT_NAME_LEN=${#PROJECT_NAME}
 if [ "$PROJECT_NAME_LEN" -gt 32 ]; then
     error "  PROJECT_NAME is $PROJECT_NAME_LEN chars (max 32). AgentCore runtime names would exceed 48-char AWS limit."
+    VALIDATION_OK=false
+fi
+
+if [[ ! "$PROJECT_NAME" =~ ^[a-zA-Z0-9]+$ ]]; then
+    error "  PROJECT_NAME must contain only letters and numbers (no spaces, hyphens, or special characters)."
     VALIDATION_OK=false
 fi
 

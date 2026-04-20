@@ -1,3 +1,6 @@
+# Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
+# SPDX-License-Identifier: MIT-0
+#
 # SkyOwl Airlines TAC Server — Production Dockerfile
 # Deployed to ECS Fargate behind ALB with HTTPS/WSS termination.
 #
@@ -50,6 +53,10 @@ EXPOSE 8000
 # TACFastAPIServer does not include one natively.
 HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
     CMD curl -f http://localhost:8000/health || exit 1
+
+# Security: Run as non-root user. See SECURITY.md.
+RUN groupadd -r appuser && useradd -r -g appuser -s /bin/false appuser
+USER appuser
 
 # Run the TAC server — uses uvicorn.run() from main.py's __main__ block
 CMD ["python", "-m", "tac_server.main"]

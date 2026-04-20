@@ -1,3 +1,5 @@
+# Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
+# SPDX-License-Identifier: MIT-0
 """
 SkyOwl Airlines Voice Concierge Agent.
 
@@ -87,6 +89,9 @@ async def websocket_handler(websocket, context):
                 user_text = data.get("voicePrompt", "") or data.get("text", "")
                 if not user_text:
                     continue
+                if len(user_text) > 10000:
+                    logger.warning(f"Input too long ({len(user_text)} chars), skipping")
+                    continue
                 logger.info(f"Voice prompt: {user_text[:80]}...")
 
                 # Enrich system prompt with Memora context if available
@@ -107,53 +112,58 @@ async def websocket_handler(websocket, context):
                 stream_start = time.time()
                 first_token_time = None
 
-                async for event in agent.stream_async(user_text):
-                    if "data" in event:
-                        token = event["data"]
-                        if first_token_time is None:
-                            first_token_time = time.time()
-                            ttft = first_token_time - stream_start
-                            logger.info(f"TTFT (time to first token): {ttft:.2f}s")
-                        await websocket.send_json({"type": "text", "token": token, "last": False})
+                try:
+                    async for event in agent.stream_async(user_text):
+                        if "data" in event:
+                            token = event["data"]
+                            if first_token_time is None:
+                                first_token_time = time.time()
+                                ttft = first_token_time - stream_start
+                                logger.info(f"TTFT (time to first token): {ttft:.2f}s")
+                            await websocket.send_json({"type": "text", "token": token, "last": False})
 
-                    # Tool call started — first chunk only (input == "")
-                    elif event.get("type") == "tool_use_stream":
-                        tool = event.get("current_tool_use", {})
-                        if tool.get("input") == "":
-                            tool_name = tool.get("name", "unknown")
-                            logger.info(f"Tool call: {tool_name}")
-                            await websocket.send_json({"type": "tool_start", "tool": tool_name})
+                        # Tool call started — first chunk only (input == "")
+                        elif event.get("type") == "tool_use_stream":
+                            tool = event.get("current_tool_use", {})
+                            if tool.get("input") == "":
+                                tool_name = tool.get("name", "unknown")
+                                logger.info(f"Tool call: {tool_name}")
+                                await websocket.send_json({"type": "tool_start", "tool": tool_name})
 
-                    # Tool result returned
-                    elif "message" in event:
-                        msg = event["message"]
-                        if msg.get("role") == "user":
-                            for block in msg.get("content", []):
-                                if "toolResult" in block:
-                                    tr = block["toolResult"]
-                                    status = tr.get("status", "success")
-                                    tool_id = tr.get("toolUseId", "")
-                                    logger.info(
-                                        f"Tool result: toolUseId={tool_id}, status={status}"
-                                    )
-                                    await websocket.send_json(
-                                        {
-                                            "type": "tool_result",
-                                            "toolUseId": tool_id,
-                                            "status": status,
-                                        }
-                                    )
+                        # Tool result returned
+                        elif "message" in event:
+                            msg = event["message"]
+                            if msg.get("role") == "user":
+                                for block in msg.get("content", []):
+                                    if "toolResult" in block:
+                                        tr = block["toolResult"]
+                                        status = tr.get("status", "success")
+                                        tool_id = tr.get("toolUseId", "")
+                                        logger.info(
+                                            f"Tool result: toolUseId={tool_id}, status={status}"
+                                        )
+                                        await websocket.send_json(
+                                            {
+                                                "type": "tool_result",
+                                                "toolUseId": tool_id,
+                                                "status": status,
+                                            }
+                                        )
 
-                    # Bedrock invocation metadata (latency + token usage)
-                    elif "event" in event:
-                        chunk = event["event"]
-                        if "metadata" in chunk:
-                            logger.info(f"Bedrock invocation: {chunk['metadata']}")
+                        # Bedrock invocation metadata (latency + token usage)
+                        elif "event" in event:
+                            chunk = event["event"]
+                            if "metadata" in chunk:
+                                logger.info(f"Bedrock invocation: {chunk['metadata']}")
 
-                    # Final result — total agent response time
-                    elif "result" in event:
-                        total_time = time.time() - stream_start
-                        logger.info(f"Agent total response time: {total_time:.1f}s")
+                        # Final result — total agent response time
+                        elif "result" in event:
+                            total_time = time.time() - stream_start
+                            logger.info(f"Agent total response time: {total_time:.1f}s")
+                except Exception as e:
+                    logger.error(f"Agent streaming error: {e}", exc_info=True)
+                    await websocket.send_json({"type": "text", "token": "I'm sorry, I encountered an error. Please try again.", "last": True})
+                    continue
 
                 # Signal end of response — browser TTS starts speaking on last=true
                 await websocket.send_json({"type": "text", "token": "", "last": True})

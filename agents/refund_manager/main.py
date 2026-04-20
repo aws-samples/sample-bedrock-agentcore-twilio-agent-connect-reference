@@ -1,3 +1,5 @@
+# Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
+# SPDX-License-Identifier: MIT-0
 """
 SkyOwl Airlines Refund Manager Agent.
 
@@ -34,7 +36,10 @@ async def handler(payload, context):
     Returns: {approved: bool, message: str}
     """
     confirmation_code = payload.get("confirmation_code", "UNKNOWN")
-    ticket_price = float(payload.get("ticket_price", 0))
+    try:
+        ticket_price = float(payload.get("ticket_price", 0))
+    except (ValueError, TypeError):
+        return {"approved": False, "message": "Invalid ticket price format"}
     reason = payload.get("reason", "No reason provided")
 
     logger.info(f"Refund request: code={confirmation_code}, price=${ticket_price:.2f}, reason={reason}")

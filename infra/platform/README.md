@@ -1,3 +1,6 @@
+<!-- Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved. -->
+<!-- SPDX-License-Identifier: MIT-0 -->
+
 # Platform Infrastructure (CDK)
 
 AWS CDK stacks for the SkyOwl Airlines platform.
@@ -8,14 +11,14 @@ AWS CDK stacks for the SkyOwl Airlines platform.
 |-------|-------------------|-------------|-----------|
 | Data | `{PROJECT_NAME}-Data` | `deploy-application` | DynamoDB tables, IAM policy |
 | Container | `{PROJECT_NAME}-Container` | `deploy-image` | ECR repository |
-| Custom Domain | `{PROJECT_NAME}-CustomDomain` | `deploy-custom-domain` | ECS, ALB, R53, ACM |
+| Custom Domain | `{PROJECT_NAME}-CustomDomain` | `deploy-custom-domain` | ECS, ALB, Route 53, ACM |
 
 ## Files
 
 - `bin/cdk.ts` — App entry point. Reads root `.env` via dotenv, creates stacks.
 - `lib/data-stack.ts` — DynamoDB + IAM DynamoDB policy on agent execution roles
 - `lib/container-stack.ts` — ECR repository for Docker images
-- `lib/custom-domain-stack.ts` — ECS Fargate + ALB + Route53 + ACM
+- `lib/custom-domain-stack.ts` — ECS Fargate + ALB + Route 53 + ACM
 
 ## Usage
 

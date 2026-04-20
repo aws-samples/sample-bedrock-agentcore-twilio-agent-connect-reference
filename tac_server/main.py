@@ -1,3 +1,5 @@
+# Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
+# SPDX-License-Identifier: MIT-0
 """
 SkyOwl Airlines TAC Server — BedrockAgentCoreConnector Edition.
 
@@ -18,6 +20,9 @@ References:
 - TAC SDK patterns: twilio-agent-connect-python/examples/channels/voice_escalation.py
 - AgentCore presigned URLs: https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/runtime-invoke.html
 """
+
+# Data residency: Customer PII (profiles, conversation transcripts, sentiment)
+# is stored by Twilio, not AWS. AWS stores only synthetic demo data. See SECURITY.md.
 
 import json
 import logging
@@ -94,16 +99,20 @@ async def create_websocket(context: ConversationSession) -> "WebSocketClientProt
     """
     session_id = context.profile_id or context.conversation_id
     start = time.time()
-    presigned_url = agentcore_client.generate_presigned_url(
-        runtime_arn=AGENTCORE_RUNTIME_ARN,
-        session_id=session_id,
-    )
-    ws = await websockets.connect(presigned_url)
-    logger.info(
-        f"[{context.channel}] AgentCore connected: session_id={session_id} "
-        f"({(time.time() - start) * 1000:.0f}ms)"
-    )
-    return ws
+    try:
+        presigned_url = agentcore_client.generate_presigned_url(
+            runtime_arn=AGENTCORE_RUNTIME_ARN,
+            session_id=session_id,
+        )
+        ws = await websockets.connect(presigned_url)
+        logger.info(
+            f"[{context.channel}] AgentCore connected: session_id={session_id} "
+            f"({(time.time() - start) * 1000:.0f}ms)"
+        )
+        return ws
+    except Exception as e:
+        logger.error(f"[{context.channel}] AgentCore connection failed: session_id={session_id}, error={e}")
+        raise
 
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -121,6 +130,8 @@ def build_websocket_payload(
     memory_context: str | None,
 ) -> dict[str, Any]:
     """Build WebSocket message payload for the AgentCore agent."""
+    if not user_message or len(user_message) > 10000:
+        raise ValueError("user_message must be a non-empty string under 10000 characters")
     session_id = context.profile_id or context.conversation_id
     logger.info(
         f"[{context.channel}] Message: session_id={session_id}, message={user_message[:100]}"
@@ -151,7 +162,14 @@ def invoke_agent_http(
     user_message: str,
     memory_context: str | None,
 ) -> Any:
-    """HTTP invocation for SMS channel and voice fallback."""
+    """HTTP invocation for SMS channel and voice fallback.
+
+    Sends structured payload: {prompt, channel, memoryContext} so the agent's
+    @app.entrypoint handler can enrich system_prompt with channel rules and
+    Memora context (same pattern as the @app.websocket handler).
+    """
+    if not user_message or len(user_message) > 10000:
+        raise ValueError("user_message must be a non-empty string under 10000 characters")
     session_id = context.profile_id or context.conversation_id
     logger.info(
         f"[{context.channel}] Message: session_id={session_id}, message={user_message[:100]}"
@@ -247,4 +265,6 @@ if __name__ == "__main__":
     port = int(os.environ.get("TWILIO_TAC_SERVER_PORT", "8000"))
     logger.info(f"Domain from env for /twiml /ws: TWILIO_TAC_VOICE_PUBLIC_DOMAIN={os.environ.get('TWILIO_TAC_VOICE_PUBLIC_DOMAIN', '')}")
     logger.info("SkyOwl TAC Server (aws-tac agentcore connector) starting")
+    # Security: Binds to 0.0.0.0 for ECS Fargate container networking — ALB forwards
+    # traffic to the container IP. Not exposed directly to the internet. See SECURITY.md.
     uvicorn.run(app, host="0.0.0.0", port=port, log_level="info")

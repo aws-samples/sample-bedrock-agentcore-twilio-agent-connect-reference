@@ -1,9 +1,9 @@
-# Twilio Agent Connect + AWS Bedrock AgentCore Reference Architecture
+# Twilio Agent Connect + Amazon Bedrock AgentCore Reference Architecture
 
 **Blueprint to build omni-channel AI agents with Twilio on AWS**
 
 > End-to-end reference for building production-ready omni-channel AI agents
-> using Twilio's TAC (Sierra) platform and Bedrock AgentCore: AWS's recommended,
+> using Twilio's TAC (Sierra) platform and Amazon Bedrock AgentCore: AWS's recommended,
 > fully managed way to build, deploy, and scale AI agents on AWS. Demonstrated
 > through SkyOwl Airlines — a voice-first customer service agent with Twilio
 > Conversation Memory, Conversation Orchestration, and real-time Conversation
@@ -35,13 +35,13 @@ setup to iterate with real Twilio phone calls.
 
 ## Key Highlights
 
-1. **Twilio + AWS Integration Patterns** — Production-ready patterns for connecting Twilio Sierra with AWS Bedrock AgentCore, usable as a starting point for your own agents.
+1. **Twilio + AWS Integration Patterns** — Production-ready patterns for connecting Twilio Sierra with Amazon Bedrock AgentCore, usable as a starting point for your own agents.
 2. **Low-Latency Bidirectional Voice Streaming** — WebSocket-based streaming from ConversationRelay through TAC to AgentCore Runtime, optimized for voice-first interactions.
 3. **Conversation Lifecycle Orchestration** — Maestro manages the full conversation lifecycle with a single `conversation_id` across any channel.
 4. **Customer Memory Across Calls** — Memora recalls observations and summaries from previous interactions, injected into the agent's context automatically.
 5. **Two Purpose-Built Agents** — Voice concierge (front-door, Claude Haiku + DynamoDB tools) and refund manager (backend policy engine), built on Strands Agents SDK.
 6. **Three Development Flows** — Local browser testing, ngrok with real Twilio calls, and full production on ECS Fargate — all via simple `make` commands.
-7. **Infrastructure as Code** — CDK stacks for DynamoDB, ECR, ECS, ALB, Route53, and ACM. Deploy or tear down with one command.
+7. **Infrastructure as Code** — CDK stacks for DynamoDB, ECR, ECS, ALB, Route 53, and ACM. Deploy or tear down with one command.
 
 ## Prerequisites
 
@@ -58,7 +58,7 @@ setup to iterate with real Twilio phone calls.
 **Optional:**
 
 - [ngrok](https://ngrok.com) — for the PROD-ngrok development flow (real Twilio calls without full infrastructure)
-- Custom domain (Route53 hosted zone) + [Docker](https://docker.com) or [Finch](https://github.com/runfinch/finch) — for full production deployment
+- Custom domain (Route 53 hosted zone) + [Docker](https://docker.com) or [Finch](https://github.com/runfinch/finch) — for full production deployment
 
 ## Quick Start
 
@@ -75,7 +75,7 @@ make deploy-application           # DynamoDB tables + IAM + seed data
 # Run (pick one — choose prod-ngrok if ngrok is available):
 make dev-all                      # Local: agent + TAC server + browser test client
 make prod-ngrok                   # Real Twilio calls, server runs locally via ngrok, auto-installs if needed
-make prod                         # Production: ECS Fargate + ALB + Route53
+make prod                         # Production: ECS Fargate + ALB + Route 53
 ```
 
 ## Demo Scenarios
@@ -110,7 +110,7 @@ tac_server/                TAC server + Dockerfile
 local_dev/                 Local development tools
   local_tac_server/        Local TAC server for DEV-local flow
   test_client/             Browser-based voice test UI (Web Speech API)
-infra/platform/            CDK stacks (DynamoDB, ECR, ECS + ALB + Route53)
+infra/platform/            CDK stacks (DynamoDB, ECR, ECS + ALB + Route 53)
 scripts/                   Setup, deploy, and utility scripts
 ```
 
@@ -134,11 +134,11 @@ Twilio TAC + AgentCore Reference Architecture
   Run (choose one or any/all):
     dev-all              DEV-local: agent + TAC server locally (port 8010) + test client
     prod-ngrok           PROD-ngrok: TAC server locally (port 8000) + ngrok + deployed agents
-    prod                 PROD: full production (ECS Fargate + ALB + Route53)
+    prod                 PROD: full production (ECS Fargate + ALB + Route 53)
 
   Utilities:
     deploy-image         Build + push Docker image to ECR
-    deploy-custom-domain Deploy ECS + ALB + Route53
+    deploy-custom-domain Deploy ECS + ALB + Route 53
     destroy              Tear down all AWS resources
     help                 Show all targets
 ```
@@ -194,7 +194,7 @@ cd infra/{PROJECT_NAME} && agentcore deploy -y
 └────────────────────────────────────────────────────────────────────────────────┘
 ```
 
-See [architecture.md](architecture.md) for the detailed call flow and architectural decisions.
+See [SECURITY.md](SECURITY.md) for the security architecture, threat model, and data residency details.
 
 ### Components
 
@@ -212,7 +212,7 @@ See [architecture.md](architecture.md) for the detailed call flow and architectu
 ## References
 
 **AWS**
-- [Bedrock AgentCore Developer Guide](https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/)
+- [Amazon Bedrock AgentCore Developer Guide](https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/)
 - [AgentCore CLI](https://github.com/aws/agentcore-cli)
 - [AgentCore CDK Construct](https://constructs.dev/packages/@aws/agentcore-cdk)
 - [Strands Agents SDK](https://github.com/strands-agents/sdk-python)
@@ -225,5 +225,9 @@ See [architecture.md](architecture.md) for the detailed call flow and architectu
 - [ConversationRelay](https://www.twilio.com/docs/voice/twiml/connect/conversationrelay)
 
 **This Repository**
-- [Architecture & Decisions](architecture.md)
-- [Agents](agents/README.md) | [TAC Server](tac_server/README.md) | [Infrastructure](infra/platform/README.md) | [Scripts](scripts/README.md) | [Local Dev](local_dev/README.md)
+- [Security & Architecture](SECURITY.md) | [Compliance](COMPLIANCE.md)
+- [Agents](agents/README.md) | [TAC Server](tac_server/README.md) | [Infrastructure](infra/platform/README.md)
+
+## License
+
+This library is licensed under the MIT-0 License. See the [LICENSE](LICENSE) file.

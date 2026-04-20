@@ -1,3 +1,5 @@
+# Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
+# SPDX-License-Identifier: MIT-0
 """
 Dashboard HTML template — Twilio-styled single-page app.
 
@@ -112,7 +114,7 @@ _ARCH_HTML = """
       <g class="arch-node" id="node-ecs">
         <rect x="470" y="62" width="140" height="65" fill="white" stroke="#FF9900" stroke-width="1.5"/>
         <image href="https://icon.icepanel.io/AWS/svg/Containers/Elastic-Container-Service.svg" x="478" y="69" width="14" height="14"/>
-        <text x="540" y="88" text-anchor="middle" font-size="10" font-weight="600" fill="#121C2D" font-family="Inter,sans-serif">ECS Fargate</text>
+        <text x="540" y="88" text-anchor="middle" font-size="10" font-weight="600" fill="#121C2D" font-family="Inter,sans-serif">Amazon ECS</text>
         <svg x="510" y="100" width="9" height="9" viewBox="0 0 20 20"><path fill="#F22F46" d="M10 0C4.477 0 0 4.477 0 10s4.477 10 10 10 10-4.477 10-10A10 10 0 0010 0zm0 17.333a7.333 7.333 0 110-14.666 7.333 7.333 0 010 14.666zm4.533-9.8a2.067 2.067 0 11-2.066-2.066 2.08 2.08 0 012.066 2.066zm0 4.934a2.067 2.067 0 11-2.066-2.067 2.08 2.08 0 012.066 2.067zm-4.933 0A2.067 2.067 0 117.533 10.4 2.08 2.08 0 019.6 12.467zm0-4.934a2.067 2.067 0 11-2.067-2.066A2.08 2.08 0 019.6 7.533z"/></svg>
         <text x="550" y="109" text-anchor="middle" font-size="7" fill="#F22F46" font-family="Inter,sans-serif">Twilio TAC SDK</text>
       </g>
@@ -121,7 +123,7 @@ _ARCH_HTML = """
       <g class="arch-node" id="node-agentcore">
         <rect x="690" y="62" width="140" height="65" fill="white" stroke="#FF9900" stroke-width="1.5"/>
         <image href="https://raw.githubusercontent.com/mauliksoni/aws-agentcore-icons/main/agentcore.svg" x="698" y="69" width="14" height="14"/>
-        <text x="760" y="88" text-anchor="middle" font-size="10" font-weight="600" fill="#121C2D" font-family="Inter,sans-serif">Bedrock AgentCore</text>
+        <text x="760" y="88" text-anchor="middle" font-size="10" font-weight="600" fill="#121C2D" font-family="Inter,sans-serif">Amazon Bedrock AgentCore</text>
         <text x="760" y="115" text-anchor="middle" font-size="7" fill="#8891AA" font-family="Inter,sans-serif">Gateway</text>
       </g>
 
@@ -165,7 +167,7 @@ _ARCH_HTML = """
       <g class="arch-node" id="node-dynamo">
         <rect x="910" y="220" width="140" height="65" fill="white" stroke="#FF9900" stroke-width="1.5"/>
         <image href="https://icon.icepanel.io/AWS/svg/Database/DynamoDB.svg" x="918" y="228" width="12" height="12"/>
-        <text x="980" y="250" text-anchor="middle" font-size="9" font-weight="600" fill="#121C2D" font-family="Inter,sans-serif">DynamoDB</text>
+        <text x="980" y="250" text-anchor="middle" font-size="9" font-weight="600" fill="#121C2D" font-family="Inter,sans-serif">Amazon DynamoDB</text>
         <text x="980" y="278" text-anchor="middle" font-size="6.5" fill="#8891AA" font-family="Inter,sans-serif">(Tool Calls)</text>
       </g>
 
@@ -368,6 +370,8 @@ def get_dashboard_html(config: dict) -> str:
     arch_html = _ARCH_HTML
     arch_js = _ARCH_JS
 
+    # Security: B608 false positive — this is an HTML template, not a SQL query.
+    # No database operations in this function. XSS mitigated via escapeHtml() in JS.
     return f"""<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -1248,7 +1252,7 @@ tr:hover td {{
         </div>
         <div class="topbar-center">Twilio SIGNAL 2026</div>
         <div class="topbar-right">
-            <a href="https://github.com/axehayz/twilio-tac-agentcore-reference"
+            <a href="https://github.com/your-org/twilio-tac-agentcore-reference"
                target="_blank" class="github-btn">GitHub</a>
         </div>
     </div>
@@ -1476,12 +1480,12 @@ async function pollActiveCalls() {{
             const callLines = data.calls.map(c => {{
                 const convId = c.conversation_id || '';
                 const profileId = c.profile_id || 'identifying...';
-                return '<span>' + convId + '</span>' +
-                    '<button class="copy-btn" onclick="copyToClipboard(\\'' + convId + '\\', this)" title="Copy">&#128203;</button>' +
+                return '<span>' + escapeHtml(convId) + '</span>' +
+                    '<button class="copy-btn" onclick="copyToClipboard(\\'' + escapeHtml(convId) + '\\', this)" title="Copy">&#128203;</button>' +
                     ' | ' +
-                    '<span>' + profileId + '</span>' +
+                    '<span>' + escapeHtml(profileId) + '</span>' +
                     (profileId !== 'identifying...' ?
-                        '<button class="copy-btn" onclick="copyToClipboard(\\'' + profileId + '\\', this)" title="Copy">&#128203;</button>' : '');
+                        '<button class="copy-btn" onclick="copyToClipboard(\\'' + escapeHtml(profileId) + '\\', this)" title="Copy">&#128203;</button>' : '');
             }}).join('<br>');
 
             el.innerHTML = '<span class="dot dot-active"></span>' +
@@ -1548,14 +1552,14 @@ function renderReservations(items) {{
         const loyalty = r.loyalty_status || '';
 
         html += '<tr>' +
-            '<td><strong>' + (r.confirmation_code || '') + '</strong></td>' +
-            '<td>' + name.trim() + '</td>' +
-            '<td>' + (r.flight_number || '') + '</td>' +
-            '<td>' + route + '</td>' +
-            '<td>' + (r.date || '') + '</td>' +
-            '<td>' + (r.seat || '') + '</td>' +
-            '<td><span class="status-badge status-' + status + '">' + status + '</span></td>' +
-            '<td><span class="status-badge status-' + loyalty + '">' + loyalty + '</span></td>' +
+            '<td><strong>' + escapeHtml(r.confirmation_code || '') + '</strong></td>' +
+            '<td>' + escapeHtml(name.trim()) + '</td>' +
+            '<td>' + escapeHtml(r.flight_number || '') + '</td>' +
+            '<td>' + escapeHtml(route) + '</td>' +
+            '<td>' + escapeHtml(r.date || '') + '</td>' +
+            '<td>' + escapeHtml(r.seat || '') + '</td>' +
+            '<td><span class="status-badge status-' + escapeHtml(status) + '">' + escapeHtml(status) + '</span></td>' +
+            '<td><span class="status-badge status-' + escapeHtml(loyalty) + '">' + escapeHtml(loyalty) + '</span></td>' +
             '</tr>';
     }});
 
@@ -1581,12 +1585,12 @@ function renderFlights(items) {{
         const seats = Array.isArray(f.available_seats) ? f.available_seats.join(', ') : '';
 
         html += '<tr>' +
-            '<td><strong>' + (f.flight_number || '') + '</strong></td>' +
-            '<td>' + route + '</td>' +
-            '<td>' + (f.departure_time || '-') + '</td>' +
-            '<td>' + (f.arrival_time || '-') + '</td>' +
-            '<td>' + (f.gate || '-') + '</td>' +
-            '<td><span class="status-badge status-' + status.replace(' ', '-') + '">' + status + '</span></td>' +
+            '<td><strong>' + escapeHtml(f.flight_number || '') + '</strong></td>' +
+            '<td>' + escapeHtml(route) + '</td>' +
+            '<td>' + escapeHtml(f.departure_time || '-') + '</td>' +
+            '<td>' + escapeHtml(f.arrival_time || '-') + '</td>' +
+            '<td>' + escapeHtml(f.gate || '-') + '</td>' +
+            '<td><span class="status-badge status-' + escapeHtml(status.replace(' ', '-')) + '">' + escapeHtml(status) + '</span></td>' +
             '<td>' + seats + '</td>' +
             '</tr>';
     }});
@@ -1729,7 +1733,7 @@ function renderMemoryDetail(memory) {{
         msgs.forEach(m => {{
             const authorClass = m.author_type === 'AGENT' ? 'agent' : 'customer';
             msgHtml += '<div class="msg-bubble"><div class="msg-author ' + authorClass + '">' +
-                m.author_type + '</div><div class="msg-text">' + (m.text || '') + '</div></div>';
+                escapeHtml(m.author_type) + '</div><div class="msg-text">' + escapeHtml(m.text || '') + '</div></div>';
         }});
     }} else {{
         msgHtml = '<div style="color:var(--twilio-grey-400)">No recent messages</div>';
@@ -1759,10 +1763,10 @@ function renderOrchestrationDetail(orch) {{
         '<div class="dc-header">Participants</div><div class="dc-body"><table style="width:100%"><thead><tr>' +
         '<th>Type</th><th>Profile ID</th><th>Address</th><th>Channel</th></tr></thead><tbody>';
     parts.forEach(p => {{
-        partHtml += '<tr><td><span class="status-badge status-' + p.type.toLowerCase() + '">' + p.type + '</span></td>' +
-            '<td style="font-family:var(--font-mono);font-size:11px">' + (p.profile_id || '\u2014') + '</td>' +
-            '<td style="font-family:var(--font-mono);font-size:11px">' + p.address + '</td>' +
-            '<td>' + p.channel + '</td></tr>';
+        partHtml += '<tr><td><span class="status-badge status-' + escapeHtml(p.type.toLowerCase()) + '">' + escapeHtml(p.type) + '</span></td>' +
+            '<td style="font-family:var(--font-mono);font-size:11px">' + escapeHtml(p.profile_id || '\u2014') + '</td>' +
+            '<td style="font-family:var(--font-mono);font-size:11px">' + escapeHtml(p.address) + '</td>' +
+            '<td>' + escapeHtml(p.channel) + '</td></tr>';
     }});
     partHtml += '</tbody></table></div></div>';
 
@@ -1792,7 +1796,7 @@ function renderOrchestrationDetail(orch) {{
         msgs.forEach(m => {{
             const authorClass = m.author_type === 'AGENT' ? 'agent' : 'customer';
             txHtml += '<div class="msg-bubble"><div class="msg-author ' + authorClass + '">' +
-                m.author_type + '</div><div class="msg-text">' + (m.text || '') + '</div></div>';
+                escapeHtml(m.author_type) + '</div><div class="msg-text">' + escapeHtml(m.text || '') + '</div></div>';
         }});
     }} else {{
         txHtml += '<div style="color:var(--twilio-grey-400)">No transcript available</div>';
@@ -1879,7 +1883,7 @@ async function loadConvMessages(convId, rowEl) {{
             data.messages.forEach(m => {{
                 const authorClass = m.author_type === 'AGENT' ? 'agent' : 'customer';
                 html += '<div class="msg-bubble"><div class="msg-author ' + authorClass + '">' +
-                    m.author_type + '</div><div class="msg-text">' + (m.text || '') + '</div></div>';
+                    escapeHtml(m.author_type) + '</div><div class="msg-text">' + escapeHtml(m.text || '') + '</div></div>';
             }});
         }} else {{
             html = '<div style="color:var(--twilio-grey-400)">No transcript available</div>';

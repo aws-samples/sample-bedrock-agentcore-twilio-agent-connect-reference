@@ -1,3 +1,5 @@
+# Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
+# SPDX-License-Identifier: MIT-0
 """
 Dashboard FastAPI application — API routes and HTML serving.
 
@@ -307,6 +309,10 @@ async def get_twilio_data(profile_id: str):
     """
     if not TWILIO_API_KEY or not TWILIO_API_TOKEN or not MEMORY_STORE_ID:
         return {"error": "Twilio credentials or Memory Store ID not configured"}
+
+    import re
+    if not re.match(r'^[a-zA-Z0-9_-]{1,100}$', profile_id):
+        return {"error": "Invalid profile_id format"}
 
     try:
         async with httpx.AsyncClient() as client:

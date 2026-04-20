@@ -1,6 +1,7 @@
 {
   "name": "skyowl-infra",
   "version": "1.0.0",
+  "license": "MIT-0",
   "description": "CDK infrastructure — Data Stack (DynamoDB + IAM), Container Stack (ECR), Custom Domain Stack (ECS + ALB + R53)",
   "scripts": {
     "build": "tsc",

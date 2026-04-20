@@ -43,7 +43,7 @@ twilio-tac-agentcore-reference/
 │   │   ├── bin/cdk.ts             CDK app entry point (reads .env, creates stacks)
 │   │   ├── lib/data-stack.ts      DynamoDB tables + IAM policies
 │   │   ├── lib/server-cloudfront-stack.ts   ECS + HTTP ALB + CloudFront + TAC server + Dashboard
-│   │   └── lib/server-custom-domain-stack.ts  ECS + HTTPS ALB + Route53 + ACM + TAC server + Dashboard
+│   │   └── lib/server-custom-domain-stack.ts  ECS + HTTPS ALB + Route 53 + ACM + TAC server + Dashboard
 │   └── {PROJECT_NAME}/            AgentCore CLI project (GITIGNORED, generated)
 │       └── agentcore/             agentcore.json, aws-targets, CDK, deployed state
 │
@@ -84,9 +84,9 @@ Three ways to run. Can run any or all simultaneously (separate infrastructure, n
 |------|-----------|-------|---------------|-----|
 | ngrok | Local (port 8000) | Deployed AgentCore Runtime | Local + ngrok tunnel | `make run-ngrok` |
 | CloudFront | ECS Fargate | Deployed AgentCore Runtime | ECS + ALB + CloudFront | `make run-cloudfront` |
-| Custom Domain | ECS Fargate | Deployed AgentCore Runtime | ECS + ALB + Route53 + ACM | `make run-custom-domain` |
+| Custom Domain | ECS Fargate | Deployed AgentCore Runtime | ECS + ALB + Route 53 + ACM | `make run-custom-domain` |
 
-`TWILIO_TAC_VOICE_PUBLIC_DOMAIN` is auto-populated by each `make run-*` command with the correct domain (ngrok URL, CloudFront domain, or custom domain). Never set manually.
+`TWILIO_TAC_VOICE_PUBLIC_DOMAIN` is auto-populated by each `make run-*` command with the correct domain (ngrok URL, CloudFront domain, or custom domain). Do not set manually.
 
 ## Make Targets
 
@@ -101,7 +101,7 @@ make setup-aws           → deploys AgentCore agents + DynamoDB + seeds data
 ```
 make run-ngrok           → TAC server + dashboard locally + ngrok tunnel
 make run-cloudfront      → ECS + ALB + CloudFront (no custom domain needed)
-make run-custom-domain   → ECS + ALB + Route53 + ACM (requires .env Section 4)
+make run-custom-domain   → ECS + ALB + Route 53 + ACM (requires .env Section 4)
 ```
 
 ### Destroy
@@ -132,7 +132,7 @@ Convention: `TWILIO_TAC_*` prefix for all Twilio variables. TAC SDK reads via `T
 | AgentCore | `AgentCore-{PROJECT}-default` | `make setup-aws` | Agent runtimes, memory, IAM |
 | Data | `{PROJECT}-Data` | `make setup-aws` | DynamoDB tables, IAM policy on agent roles |
 | ServerCloudFront | `{PROJECT}-ServerCloudFront` | `make run-cloudfront` | ECS cluster, HTTP ALB, CloudFront, TAC server, Dashboard |
-| ServerCustomDomain | `{PROJECT}-ServerCustomDomain` | `make run-custom-domain` | ECS cluster, HTTPS ALB, Route53, ACM, TAC server, Dashboard |
+| ServerCustomDomain | `{PROJECT}-ServerCustomDomain` | `make run-custom-domain` | ECS cluster, HTTPS ALB, Route 53, ACM, TAC server, Dashboard |
 
 ServerCloudFront and ServerCustomDomain are independent, self-contained stacks. Both can be deployed simultaneously. ECR repo is created by Makefile (shared between both stacks).
 

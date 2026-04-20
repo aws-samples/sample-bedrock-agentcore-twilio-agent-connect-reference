@@ -1,3 +1,6 @@
+<!-- Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved. -->
+<!-- SPDX-License-Identifier: MIT-0 -->
+
 # TAC Server
 
 Production [Twilio Agent Connect (TAC)](https://github.com/twilio/twilio-agent-connect-python) server. Handles WebSocket connections from Twilio ConversationRelay and forwards voice interactions to the AgentCore Runtime agent.
