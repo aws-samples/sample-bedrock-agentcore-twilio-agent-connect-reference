@@ -5,6 +5,10 @@ infra/*
 # ==== Working notes (not distributed) ====
 notes/
 
+# ==== Local development + tests (not distributed) ====
+local_dev/
+tests/
+
 # ==== Python ====
 __pycache__/
 *.pyc
@@ -31,7 +35,6 @@ cdk.context.json
 .env.*
 
 # ==== Test artifacts ====
-tests/tmp/
 tac_server/archive/
 
 

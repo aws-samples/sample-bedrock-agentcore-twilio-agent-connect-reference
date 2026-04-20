@@ -54,7 +54,6 @@ twilio-tac-agentcore-reference/
 │   ├── destroy-twilio.sh          Delete Twilio resources
 │   ├── sync-agentcore-env.py      Extract deployed ARNs → .env
 │   ├── build-wheels.sh            Build TAC SDK .whl for Docker
-│   ├── push-image.sh              Docker build + push to ECR
 │   └── seed_data.py               Seed DynamoDB with test data
 │
 ├── Makefile                       Developer entrypoint — all make targets
