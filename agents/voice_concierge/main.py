@@ -13,7 +13,7 @@ References:
 - BedrockAgentCoreApp: https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/runtime-get-started-toolkit.html
 - @app.websocket: https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/runtime-get-started-websocket.html
 - @app.entrypoint: https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/using-any-agent-framework.html
-- Strands Agent: https://strandsagents.com/latest/user-guide/concepts/agents/agents/
+- Strands Agent: https://strandsagents.com/docs/user-guide/concepts/agents/agent-loop/
 - agentcore-cli local dev: https://github.com/aws/agentcore-cli/blob/main/docs/local-development.md
 """
 
@@ -40,7 +40,7 @@ tools = [lookup_reservation, lookup_available_seats, change_seat]
 
 # ---------------------------------------------------------------------------
 # Strands Agent — Claude Haiku for low-latency voice interactions
-# Reference: https://strandsagents.com/latest/user-guide/concepts/agents/agents/
+# Reference: https://strandsagents.com/docs/user-guide/concepts/agents/agent-loop/
 # ---------------------------------------------------------------------------
 model = BedrockModel(
     model_id="us.anthropic.claude-3-haiku-20240307-v1:0",

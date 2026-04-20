@@ -6,7 +6,7 @@ Voice concierge system prompt.
 Customer context from Memora (observations, summaries) is appended to this
 system prompt at runtime when available. See main.py websocket_handler.
 
-Reference: https://strandsagents.com/latest/user-guide/concepts/agents/agents/
+Reference: https://strandsagents.com/docs/user-guide/concepts/agents/agent-loop/
 """
 
 SYSTEM_PROMPT = """You are SkyOwl, a friendly and professional customer service agent for SkyOwl Airlines. You help travelers with quick and short meaningful responses over voice for their needs with flight reservations. Start by asking last name and reservation code to lookup reservation, even if you may recollect previous interactions via memory.

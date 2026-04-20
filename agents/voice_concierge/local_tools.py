@@ -12,7 +12,7 @@ are accessed via MCP client through AgentCore Gateway.
 Table names derive from PROJECT_NAME env var (e.g., SkyOwlTacReservations).
 
 References:
-- Strands @tool: https://strandsagents.com/latest/user-guide/concepts/tools/python-tools/
+- Strands @tool: https://strandsagents.com/docs/user-guide/concepts/tools/custom-tools/
 - boto3 DynamoDB: https://boto3.amazonaws.com/v1/documentation/api/latest/reference/services/dynamodb/table/index.html
 """
 

@@ -47,6 +47,7 @@ export class DataStack extends Stack {
       },
       billingMode: dynamodb.BillingMode.PAY_PER_REQUEST,
       encryption: dynamodb.TableEncryption.AWS_MANAGED,
+      pointInTimeRecovery: true,
       removalPolicy: RemovalPolicy.DESTROY,
     });
 
@@ -62,6 +63,7 @@ export class DataStack extends Stack {
       },
       billingMode: dynamodb.BillingMode.PAY_PER_REQUEST,
       encryption: dynamodb.TableEncryption.AWS_MANAGED,
+      pointInTimeRecovery: true,
       removalPolicy: RemovalPolicy.DESTROY,
     });
 
@@ -98,6 +100,9 @@ export class DataStack extends Stack {
               "dynamodb:Query",
             ],
             resources: [reservationsTable.tableArn, flightsTable.tableArn],
+            conditions: {
+              Bool: { "aws:SecureTransport": "true" },
+            },
           }),
         ],
       });

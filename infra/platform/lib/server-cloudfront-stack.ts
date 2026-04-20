@@ -39,6 +39,7 @@
 import {
   CfnOutput,
   Duration,
+  Names,
   RemovalPolicy,
   Stack,
   type StackProps,
@@ -51,6 +52,7 @@ import * as ecs from "aws-cdk-lib/aws-ecs";
 import * as elbv2 from "aws-cdk-lib/aws-elasticloadbalancingv2";
 import * as iam from "aws-cdk-lib/aws-iam";
 import * as logs from "aws-cdk-lib/aws-logs";
+import * as s3 from "aws-cdk-lib/aws-s3";
 import { Construct } from "constructs";
 
 export interface ServerCloudFrontStackProps extends StackProps {
@@ -110,6 +112,19 @@ export class ServerCloudFrontStack extends Stack {
     });
 
     // -----------------------------------------------------------------
+    // Access Logs — S3 bucket for ALB and CloudFront access logs
+    // -----------------------------------------------------------------
+    const suffix = Names.uniqueId(this).slice(-8).toLowerCase();
+    const accessLogsBucket = new s3.Bucket(this, "AccessLogsBucket", {
+      bucketName: `${projectName.toLowerCase()}-access-logs-${this.account}-${suffix}`,
+      encryption: s3.BucketEncryption.S3_MANAGED,
+      blockPublicAccess: s3.BlockPublicAccess.BLOCK_ALL,
+      enforceSSL: true,
+      removalPolicy: RemovalPolicy.DESTROY,
+      autoDeleteObjects: true,
+    });
+
+    // -----------------------------------------------------------------
     // ALB — HTTP:80, internet-facing
     // CloudFront connects to this on port 80.
     // -----------------------------------------------------------------
@@ -117,6 +132,8 @@ export class ServerCloudFrontStack extends Stack {
       vpc,
       internetFacing: true,
     });
+
+    alb.logAccessLogs(accessLogsBucket, "alb");
 
     const listener = alb.addListener("HttpListener", {
       port: 80,
@@ -133,6 +150,9 @@ export class ServerCloudFrontStack extends Stack {
     // -----------------------------------------------------------------
     const distribution = new cloudfront.Distribution(this, "Distribution", {
       comment: `${projectName} - CloudFront (HTTPS + WSS)`,
+      enableLogging: true,
+      logBucket: accessLogsBucket,
+      logFilePrefix: "cloudfront/",
       defaultBehavior: {
         origin: new origins.HttpOrigin(alb.loadBalancerDnsName, {
           protocolPolicy: cloudfront.OriginProtocolPolicy.HTTP_ONLY,
@@ -256,6 +276,9 @@ export class ServerCloudFrontStack extends Stack {
           `arn:aws:dynamodb:${this.region}:${this.account}:table/${projectName}Reservations`,
           `arn:aws:dynamodb:${this.region}:${this.account}:table/${projectName}Flights`,
         ],
+        conditions: {
+          Bool: { "aws:SecureTransport": "true" },
+        },
       })
     );
 

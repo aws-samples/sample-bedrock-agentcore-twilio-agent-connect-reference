@@ -34,6 +34,7 @@
 import {
   CfnOutput,
   Duration,
+  Names,
   RemovalPolicy,
   Stack,
   type StackProps,
@@ -45,6 +46,7 @@ import * as ecsPatterns from "aws-cdk-lib/aws-ecs-patterns";
 import * as elbv2 from "aws-cdk-lib/aws-elasticloadbalancingv2";
 import * as iam from "aws-cdk-lib/aws-iam";
 import * as logs from "aws-cdk-lib/aws-logs";
+import * as s3 from "aws-cdk-lib/aws-s3";
 import * as acm from "aws-cdk-lib/aws-certificatemanager";
 import * as route53 from "aws-cdk-lib/aws-route53";
 import { Construct } from "constructs";
@@ -181,6 +183,21 @@ export class ServerCustomDomainStack extends Stack {
       timeout: Duration.seconds(10),
     });
 
+    // -----------------------------------------------------------------
+    // Access Logs — S3 bucket for ALB access logs
+    // -----------------------------------------------------------------
+    const suffix = Names.uniqueId(this).slice(-8).toLowerCase();
+    const accessLogsBucket = new s3.Bucket(this, "AccessLogsBucket", {
+      bucketName: `${projectName.toLowerCase()}-access-logs-${this.account}-${suffix}`,
+      encryption: s3.BucketEncryption.S3_MANAGED,
+      blockPublicAccess: s3.BlockPublicAccess.BLOCK_ALL,
+      enforceSSL: true,
+      removalPolicy: RemovalPolicy.DESTROY,
+      autoDeleteObjects: true,
+    });
+
+    tacService.loadBalancer.logAccessLogs(accessLogsBucket, "alb");
+
     // IAM: AgentCore access
     // Security: Scoped to specific runtime ARN (least privilege).
     // AWS responsibility: AgentCore Runtime infrastructure. Customer responsibility: IAM scoping.
@@ -209,6 +226,9 @@ export class ServerCustomDomainStack extends Stack {
           `arn:aws:dynamodb:${this.region}:${this.account}:table/${projectName}Reservations`,
           `arn:aws:dynamodb:${this.region}:${this.account}:table/${projectName}Flights`,
         ],
+        conditions: {
+          Bool: { "aws:SecureTransport": "true" },
+        },
       })
     );
 
