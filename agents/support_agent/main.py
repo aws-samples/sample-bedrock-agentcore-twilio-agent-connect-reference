@@ -1,13 +1,13 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: MIT-0
 """
-SkyOwl Airlines Voice Concierge Agent.
+SkyOwl Airlines Support Agent.
 
-Front-door Strands Agent hosted on AgentCore Runtime. Handles customer service
+Strands Agent hosted on Bedrock AgentCore Runtime. Handles customer service
 interactions over voice (WebSocket) and SMS/WhatsApp (HTTP entrypoint).
 
-Local tools: lookup_reservation, change_seat, request_refund, send_sms_confirmation
-Gateway tools: check_flight_status (via AgentCore Gateway MCP, added later)
+Local tools: lookup_reservation, lookup_available_seats, change_seat
+Gateway tools: check_flight_status (via Bedrock AgentCore Gateway MCP, added later)
 
 References:
 - BedrockAgentCoreApp: https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/runtime-get-started-toolkit.html
@@ -29,6 +29,8 @@ from starlette.websockets import WebSocketDisconnect
 
 from local_tools import lookup_reservation, lookup_available_seats, change_seat
 from prompts import SYSTEM_PROMPT
+
+# AI security and compliance: See COMPLIANCE.md for input validation controls, legal approvals, and bias documentation.
 
 logging.basicConfig(level=os.environ.get("LOG_LEVEL", "INFO"), format="%(asctime)s - %(name)s - %(levelname)s - %(message)s")
 logger = logging.getLogger(__name__)
@@ -172,7 +174,7 @@ async def websocket_handler(websocket, context):
                 logger.info(f"Setup: from={data.get('from', 'unknown')}")
 
             elif msg_type == "interrupt":
-                # TODO: Implement proper interrupt handling.
+                # Known limitation: Interrupt handling.
                 # The TAC server (tac_server/main-local.py) forwards interrupts with:
                 #   {"type": "interrupt", "utterance_until_interrupt": "..."}
                 #

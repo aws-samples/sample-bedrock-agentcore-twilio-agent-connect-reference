@@ -2,9 +2,9 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: MIT-0
 # =============================================================================
-# AgentCore Setup — Create Project, Deploy Agents, Sync ARNs
+# Bedrock AgentCore Setup — Create Project, Deploy Agents, Sync ARNs
 # =============================================================================
-# Creates the AgentCore project under infra/{PROJECT_NAME}/, adds BYO agents
+# Creates the Bedrock AgentCore project under infra/{PROJECT_NAME}/, adds BYO agents
 # pointing to ../../agents/, adds memory, deploys to AWS, and syncs the
 # deployed ARNs back to .env.
 #
@@ -75,7 +75,7 @@ json.dump(d, open(f, 'w'), indent=2)
 # updates agent code, or re-runs after a failed deploy. Skips the create/add
 # steps since the project structure is already in place.
 if [ -d "$AC_DIR/agentcore" ]; then
-    info "AgentCore project already exists at infra/$PROJECT_NAME/"
+    info "Bedrock AgentCore project already exists at infra/$PROJECT_NAME/"
     info "Skipping create — updating environment variables and redeploying."
     info "To recreate from scratch: rm -rf infra/$PROJECT_NAME/ && make setup-agentcore"
     echo ""
@@ -92,14 +92,14 @@ if [ -d "$AC_DIR/agentcore" ]; then
     cd "$AC_DIR" && agentcore status
 
     echo ""
-    info "AgentCore updated. ARNs synced to .env."
+    info "Bedrock AgentCore updated. ARNs synced to .env."
     exit 0
 fi
 
 # =========================================================================
-# Step 1: Create AgentCore project
+# Step 1: Create Bedrock AgentCore project
 # =========================================================================
-step "1/5 — Creating AgentCore project: $PROJECT_NAME..."
+step "1/5 — Creating Bedrock AgentCore project: $PROJECT_NAME..."
 cd "$PROJECT_ROOT/infra"
 agentcore create --name "$PROJECT_NAME" --no-agent --skip-git --skip-python-setup --defaults || true
 
@@ -107,7 +107,7 @@ agentcore create --name "$PROJECT_NAME" --no-agent --skip-git --skip-python-setu
 # that's incompatible with @aws/agentcore-cdk peer dependency. Update and re-install.
 if [ -f "$AC_DIR/agentcore/cdk/package.json" ] && ! [ -x "$AC_DIR/agentcore/cdk/node_modules/.bin/tsc" ]; then
     info "Fixing CDK dependency version and running npm install..."
-    sed -i.bak 's/"aws-cdk-lib": "2\.[0-9]*\.[0-9]*"/"aws-cdk-lib": "^2.248.0"/' "$AC_DIR/agentcore/cdk/package.json" && rm -f "$AC_DIR/agentcore/cdk/package.json.bak"
+    sed -i.bak 's/"aws-cdk-lib": "\^*2\.[0-9]*\.[0-9]*"/"aws-cdk-lib": "^2.248.0"/' "$AC_DIR/agentcore/cdk/package.json" && rm -f "$AC_DIR/agentcore/cdk/package.json.bak"
     (cd "$AC_DIR/agentcore/cdk" && rm -rf node_modules && npm install --silent)
 fi
 
@@ -116,23 +116,12 @@ echo ""
 # =========================================================================
 # Step 2: Add BYO agents
 # =========================================================================
-step "2/5 — Adding voice concierge agent (BYO)..."
+step "2/5 — Adding support agent (BYO)..."
 cd "$AC_DIR"
 agentcore add agent \
-    --name "voice_concierge" \
+    --name "support_agent" \
     --type byo \
-    --code-location "../../agents/voice_concierge/" \
-    --entrypoint main.py \
-    --build CodeZip \
-    --framework Strands \
-    --language Python \
-    --model-provider Bedrock
-
-step "      Adding refund manager agent (BYO)..."
-agentcore add agent \
-    --name "refund_manager" \
-    --type byo \
-    --code-location "../../agents/refund_manager/" \
+    --code-location "../../agents/support_agent/" \
     --entrypoint main.py \
     --build CodeZip \
     --framework Strands \
@@ -181,7 +170,7 @@ echo ""
 # =========================================================================
 # Step 5: Deploy + sync ARNs
 # =========================================================================
-step "5/5 — Deploying agents to AgentCore Runtime..."
+step "5/5 — Deploying agents to Bedrock AgentCore Runtime..."
 cd "$AC_DIR"
 agentcore deploy -y
 
@@ -195,9 +184,9 @@ info "Deployment status:"
 cd "$AC_DIR" && agentcore status
 
 echo ""
-info "AgentCore setup complete."
+info "Bedrock AgentCore setup complete."
 info ""
-info "  Agent code:      agents/voice_concierge/, agents/refund_manager/"
-info "  AgentCore state: infra/$PROJECT_NAME/"
+info "  Agent code:      agents/support_agent/"
+info "  Bedrock AgentCore state: infra/$PROJECT_NAME/"
 info ""
 info "Next: make setup-twilio-tac"

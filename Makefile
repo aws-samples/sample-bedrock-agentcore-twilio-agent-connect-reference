@@ -1,5 +1,5 @@
 # =============================================================================
-# Twilio TAC + AgentCore Reference Architecture
+# Twilio TAC + Bedrock AgentCore Reference Architecture
 # =============================================================================
 # Single entrypoint for all developer operations.
 # Run `make help` for available targets and workflow guidance.
@@ -53,13 +53,13 @@ setup-environment: ## Validate prereqs, install deps, check creds
 setup-twilio: ## Create Twilio resources (Memory + CI + Maestro)
 	@bash scripts/setup-twilio-tac.sh
 
-setup-aws: ## Deploy AgentCore agents + DynamoDB + seed data
+setup-aws: ## Deploy Bedrock AgentCore agents + DynamoDB + seed data
 	@echo ""
 	@echo "[INFO] ============================================"
 	@echo "[INFO] Setting up AWS resources"
 	@echo "[INFO] ============================================"
 	@echo ""
-	@echo "[INFO] Step 1/3: Deploying AgentCore agents..."
+	@echo "[INFO] Step 1/3: Deploying Bedrock AgentCore agents..."
 	@echo ""
 	@bash scripts/setup-agentcore.sh
 	@echo ""
@@ -73,7 +73,7 @@ setup-aws: ## Deploy AgentCore agents + DynamoDB + seed data
 	@echo ""
 	@echo "[INFO] ============================================"
 	@echo "[INFO] AWS setup complete."
-	@echo "[INFO]   AgentCore agents deployed"
+	@echo "[INFO]   Bedrock AgentCore agents deployed"
 	@echo "[INFO]   DynamoDB: $(PROJECT_NAME)Reservations, $(PROJECT_NAME)Flights"
 	@echo "[INFO] ============================================"
 	@echo ""
@@ -103,8 +103,8 @@ run-ngrok: ## TAC server + dashboard locally + ngrok tunnel
 		echo "[ERROR] Run 'make setup-twilio' first."; \
 		exit 1; \
 	fi
-	@if [ -z "$(VOICE_CONCIERGE_RUNTIME_ARN)" ]; then \
-		echo "[ERROR] VOICE_CONCIERGE_RUNTIME_ARN is empty."; \
+	@if [ -z "$(SUPPORT_AGENT_RUNTIME_ARN)" ]; then \
+		echo "[ERROR] SUPPORT_AGENT_RUNTIME_ARN is empty."; \
 		echo "[ERROR] Run 'make setup-aws' first."; \
 		exit 1; \
 	fi
@@ -166,8 +166,8 @@ run-cloudfront: ## AWS deploy with CloudFront (no custom domain needed)
 		echo "[ERROR] Docker or Finch is required. Install one and re-run."; \
 		exit 1; \
 	fi
-	@if [ -z "$(VOICE_CONCIERGE_RUNTIME_ARN)" ]; then \
-		echo "[ERROR] VOICE_CONCIERGE_RUNTIME_ARN is empty."; \
+	@if [ -z "$(SUPPORT_AGENT_RUNTIME_ARN)" ]; then \
+		echo "[ERROR] SUPPORT_AGENT_RUNTIME_ARN is empty."; \
 		echo "[ERROR] Run 'make setup-aws' first."; \
 		exit 1; \
 	fi
@@ -280,8 +280,8 @@ run-custom-domain: ## AWS deploy with custom domain (Route53 + ACM)
 		echo "[ERROR] Set a subdomain prefix (e.g., tac, demo, my-app)."; \
 		exit 1; \
 	fi
-	@if [ -z "$(VOICE_CONCIERGE_RUNTIME_ARN)" ]; then \
-		echo "[ERROR] VOICE_CONCIERGE_RUNTIME_ARN is empty."; \
+	@if [ -z "$(SUPPORT_AGENT_RUNTIME_ARN)" ]; then \
+		echo "[ERROR] SUPPORT_AGENT_RUNTIME_ARN is empty."; \
 		echo "[ERROR] Run 'make setup-aws' first."; \
 		exit 1; \
 	fi
@@ -420,7 +420,7 @@ destroy-aws: ## Tear down ALL AWS resources
 	@echo "         - $(PROJECT_NAME)-ServerCustomDomain stack (ECS + ALB + Route53 + ACM)"
 	@echo "         - $(ECR_REPO_NAME) ECR repository (all images)"
 	@echo "         - $(PROJECT_NAME)-Data stack (DynamoDB tables + IAM)"
-	@echo "         - AgentCore stack (agent runtimes + memory)"
+	@echo "         - Bedrock AgentCore stack (agent runtimes + memory)"
 	@echo ""
 	@printf "Continue? [y/N]: " && read ans && [ "$$ans" = "y" ] || (echo "[INFO] Aborted."; exit 1)
 	@echo ""
@@ -457,20 +457,20 @@ destroy-aws: ## Tear down ALL AWS resources
 	else \
 		echo "[INFO] $(PROJECT_NAME)-Data: not found, skipping."; \
 	fi
-	@# AgentCore stack
+	@# Bedrock AgentCore stack
 	@AGENTCORE_STACK=$$(cat "$(AC_DIR)/agentcore/.cli/deployed-state.json" 2>/dev/null | \
 		python3 -c "import json,sys; d=json.load(sys.stdin); print(d.get('targets',{}).get('default',{}).get('resources',{}).get('stackName',''))" 2>/dev/null); \
 	if [ -n "$$AGENTCORE_STACK" ]; then \
-		echo "[INFO] Deleting AgentCore stack: $$AGENTCORE_STACK..."; \
+		echo "[INFO] Deleting Bedrock AgentCore stack: $$AGENTCORE_STACK..."; \
 		aws cloudformation delete-stack --stack-name "$$AGENTCORE_STACK" --region $(AWS_REGION); \
 		aws cloudformation wait stack-delete-complete --stack-name "$$AGENTCORE_STACK" --region $(AWS_REGION); \
 		echo "[INFO]   Deleted."; \
 	else \
-		echo "[INFO] AgentCore stack: not found, skipping."; \
+		echo "[INFO] Bedrock AgentCore stack: not found, skipping."; \
 	fi
 	@echo ""
 	@echo "[INFO] All AWS resources destroyed."
-	@echo "[INFO] To remove local AgentCore state: rm -rf infra/$(PROJECT_NAME)/"
+	@echo "[INFO] To remove local Bedrock AgentCore state: rm -rf infra/$(PROJECT_NAME)/"
 
 destroy-twilio: ## Tear down Twilio resources (Memory, CI, Maestro)
 	@bash scripts/destroy-twilio.sh
@@ -481,12 +481,12 @@ destroy-twilio: ## Tear down Twilio resources (Memory, CI, Maestro)
 
 help: ## Show all targets with workflow guidance
 	@printf "\n"
-	@printf "Twilio TAC + AgentCore Reference Architecture\n"
+	@printf "Twilio TAC + Bedrock AgentCore Reference Architecture\n"
 	@printf "\n"
 	@printf "  Setup (run once):\n"
 	@printf "    \033[36m%-28s\033[0m %s\n" "setup-environment"       "Validate prereqs, install deps, check creds"
 	@printf "    \033[36m%-28s\033[0m %s\n" "setup-twilio"            "Create Twilio resources (Memory + CI + Maestro)"
-	@printf "    \033[36m%-28s\033[0m %s\n" "setup-aws"               "Deploy AgentCore agents + DynamoDB + seed data"
+	@printf "    \033[36m%-28s\033[0m %s\n" "setup-aws"               "Deploy Bedrock AgentCore agents + DynamoDB + seed data"
 	@printf "\n"
 	@printf "  Run (choose one or both):\n"
 	@printf "    \033[36m%-28s\033[0m %s\n" "run-ngrok"               "TAC server + dashboard locally + ngrok tunnel"

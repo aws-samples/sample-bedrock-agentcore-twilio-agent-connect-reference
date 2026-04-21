@@ -178,12 +178,12 @@ for var in "${REQUIRED_VARS[@]}"; do
     fi
 done
 
-# Check PROJECT_NAME length — AgentCore runtime names are {PROJECT}_{agent_name}
-# and AWS limits them to 48 characters. With "voice_concierge" (15 chars) + underscore,
+# Check PROJECT_NAME length — Bedrock AgentCore runtime names are {PROJECT}_{agent_name}
+# and AWS limits them to 48 characters. With "support_agent" (13 chars) + underscore,
 # PROJECT_NAME must be ≤ 32 characters.
 PROJECT_NAME_LEN=${#PROJECT_NAME}
 if [ "$PROJECT_NAME_LEN" -gt 32 ]; then
-    error "  PROJECT_NAME is $PROJECT_NAME_LEN chars (max 32). AgentCore runtime names would exceed 48-char AWS limit."
+    error "  PROJECT_NAME is $PROJECT_NAME_LEN chars (max 32). Bedrock AgentCore runtime names would exceed 48-char AWS limit."
     VALIDATION_OK=false
 fi
 

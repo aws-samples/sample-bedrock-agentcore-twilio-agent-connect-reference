@@ -131,7 +131,7 @@ _ARCH_HTML = """
       <g class="arch-node microvm" id="node-microvm">
         <rect x="910" y="62" width="140" height="65" fill="white" stroke="#FF9900" stroke-width="1.5" stroke-dasharray="4 2"/>
         <text x="980" y="85" text-anchor="middle" font-size="10" font-weight="600" fill="#121C2D" font-family="Inter,sans-serif">microVM</text>
-        <text x="980" y="100" text-anchor="middle" font-size="8" fill="#606B85" font-family="Inter,sans-serif">voice_concierge</text>
+        <text x="980" y="100" text-anchor="middle" font-size="8" fill="#606B85" font-family="Inter,sans-serif">support_agent</text>
         <text x="980" y="118" text-anchor="middle" font-size="6.5" fill="#8891AA" font-family="Inter,sans-serif">Strands + Claude</text>
       </g>
 
@@ -155,11 +155,11 @@ _ARCH_HTML = """
         <text x="370" y="278" text-anchor="middle" font-size="6.5" fill="#8891AA" font-family="Inter,sans-serif">(Memora)</text>
       </g>
 
-      <!-- AgentCore Memory (under AgentCore) -->
+      <!-- Bedrock AgentCore Memory -->
       <g class="arch-node" id="node-acmemory">
         <rect x="690" y="220" width="140" height="65" fill="white" stroke="#FF9900" stroke-width="1.5"/>
         <image href="https://raw.githubusercontent.com/mauliksoni/aws-agentcore-icons/main/agentcore.svg" x="698" y="228" width="12" height="12"/>
-        <text x="760" y="250" text-anchor="middle" font-size="9" font-weight="600" fill="#121C2D" font-family="Inter,sans-serif">AgentCore Memory</text>
+        <text x="760" y="250" text-anchor="middle" font-size="9" font-weight="600" fill="#121C2D" font-family="Inter,sans-serif">Bedrock AgentCore Memory</text>
         <text x="760" y="278" text-anchor="middle" font-size="6.5" fill="#8891AA" font-family="Inter,sans-serif">(STM / LTM)</text>
       </g>
 
@@ -193,12 +193,12 @@ _ARCH_HTML = """
       <text class="arch-arrow-label dim" id="lbl-cr-ecs-fwd" x="379" y="87" text-anchor="middle" font-size="6.5" fill="#4A90D9">POST /twiml &#x2192; WSS /ws</text>
       <text class="arch-arrow-label dim" id="lbl-ecs-cr-ret" x="379" y="107" text-anchor="middle" font-size="6.5" fill="#4A90D9">TwiML &#x2190; Token stream</text>
 
-      <!-- Row 1: ECS ↔ AgentCore (single bidirectional arrow) -->
+      <!-- Row 1: ECS ↔ Bedrock AgentCore (single bidirectional arrow) -->
       <line class="arch-arrow dim" id="arr-ecs-ac-fwd" x1="610" y1="95" x2="688" y2="95" stroke="#FF9900" stroke-width="2" marker-start="url(#as-orange)" marker-end="url(#ah-orange)"/>
       <text class="arch-arrow-label dim" id="lbl-ecs-ac-fwd" x="649" y="87" text-anchor="middle" font-size="6.5" fill="#FF9900">WSS presigned</text>
       <text class="arch-arrow-label dim" id="lbl-ac-ecs-ret" x="649" y="107" text-anchor="middle" font-size="6.5" fill="#FF9900">Token stream</text>
 
-      <!-- Row 1: AgentCore → microVM -->
+      <!-- Row 1: Bedrock AgentCore → microVM -->
       <line class="arch-arrow dim" id="arr-ac-vm" x1="830" y1="95" x2="908" y2="95" stroke="#FF9900" stroke-width="2" marker-end="url(#ah-orange)"/>
       <text class="arch-arrow-label dim" id="lbl-ac-vm" x="869" y="77" text-anchor="middle" font-size="6" fill="#FF9900">New microVM each</text>
       <text class="arch-arrow-label dim" id="lbl-ac-vm2" x="869" y="85" text-anchor="middle" font-size="6" fill="#FF9900">session_id (profile_id)</text>
@@ -213,7 +213,7 @@ _ARCH_HTML = """
       <text class="arch-arrow-label dim" id="lbl-ecs-cm-fwd" x="505" y="185" text-anchor="middle" font-size="6.5" fill="#F22F46">HTTPS: Recall</text>
       <text class="arch-arrow-label dim" id="lbl-cm-ecs-ret" x="490" y="198" text-anchor="middle" font-size="6.5" fill="#F22F46">memory_response</text>
 
-      <!-- Row 1→2: microVM → AC Memory (diagonal down-left) -->
+      <!-- Row 1→2: microVM → Bedrock AgentCore Memory (diagonal down-left) -->
       <line class="arch-arrow dim" id="arr-vm-mem" x1="950" y1="127" x2="790" y2="218" stroke="#FF9900" stroke-width="2" marker-end="url(#ah-orange)"/>
       <text class="arch-arrow-label dim" id="lbl-vm-mem" x="885" y="168" text-anchor="middle" font-size="6.5" fill="#FF9900">Session load</text>
 
@@ -276,7 +276,7 @@ var ARCH_STEPS = [
     { label: "2. ConversationRelay: POST /twiml \\u2192 TwiML \\u2192 WSS /ws", arrows: ["caller-cr","cr-ecs-fwd","ecs-cr-ret"], dots: [], microvm: false },
     { label: "3. TAC Server creates conversation via Orchestrator", arrows: ["caller-cr","cr-ecs-fwd","ecs-cr-ret","ecs-co-fwd","co-ecs-ret"], dots: [], microvm: false },
     { label: "4. TAC Server recalls memory \\u2014 observations + summaries", arrows: ["caller-cr","cr-ecs-fwd","ecs-cr-ret","ecs-cm-fwd","cm-ecs-ret"], dots: [], microvm: false },
-    { label: "5. TAC Server connects to AgentCore \\u2192 new microVM created", arrows: ["caller-cr","cr-ecs-fwd","ecs-cr-ret","ecs-ac-fwd","ac-ecs-ret","ac-vm"], dots: [], microvm: true },
+    { label: "5. TAC Server connects to Bedrock AgentCore \\u2192 new microVM created", arrows: ["caller-cr","cr-ecs-fwd","ecs-cr-ret","ecs-ac-fwd","ac-ecs-ret","ac-vm"], dots: [], microvm: true },
     { label: "6. Agent loads session memory (STM/LTM)", arrows: ["caller-cr","cr-ecs-fwd","ecs-cr-ret","ecs-ac-fwd","ac-ecs-ret","ac-vm","vm-mem"], dots: [], microvm: true },
     { label: "7. User speaks \\u2192 transcribed \\u2192 streamed to agent", arrows: ["caller-cr","cr-ecs-fwd","ecs-ac-fwd","ac-vm"], dots: ["fwd1","fwd2","fwd3"], microvm: true },
     { label: "8. Agent tool call: lookup_reservation \\u2192 DynamoDB", arrows: ["caller-cr","cr-ecs-fwd","ecs-cr-ret","ecs-ac-fwd","ac-ecs-ret","ac-vm","vm-ddb"], dots: [], microvm: true },
@@ -1252,11 +1252,11 @@ tr:hover td {{
         </div>
         <div class="topbar-center">Twilio SIGNAL 2026</div>
         <div class="topbar-right">
-            <a href="https://github.com/your-org/twilio-tac-agentcore-reference"
+            <a href="#"
                target="_blank" class="github-btn">GitHub</a>
         </div>
     </div>
-    <div class="subtitle">Twilio TAC + AWS Bedrock AgentCore Reference Architecture</div>
+    <div class="subtitle">Twilio TAC + Amazon Bedrock AgentCore Reference Architecture</div>
 </div>
 
 <!-- Active Calls Banner -->
@@ -1337,7 +1337,7 @@ tr:hover td {{
             </div>
             <div class="aws-card" id="aws-card-agent" onclick="selectInfraCard('agent')">
                 <div class="aws-card-name">Bedrock AgentCore</div>
-                <div class="aws-card-sub">Voice Concierge</div>
+                <div class="aws-card-sub">Support Agent</div>
             </div>
         </div>
 
@@ -1368,7 +1368,7 @@ tr:hover td {{
 
             <!-- Agent Logs -->
             <div id="aws-detail-agent" style="display:none;">
-                <div class="aws-detail-title">Bedrock AgentCore &mdash; Voice Concierge</div>
+                <div class="aws-detail-title">Bedrock AgentCore &mdash; Support Agent</div>
                 <div class="log-toolbar">
                     <div>
                         <label style="font-size:12px;color:var(--twilio-grey-600)">Time window:</label>
@@ -1971,7 +1971,7 @@ async function loadLogs(source) {{
             if (msg.includes('WARNING') || msg.includes('warning')) levelClass = 'level-warning';
             else if (msg.includes('ERROR') || msg.includes('error') || msg.includes('Traceback')) levelClass = 'level-error';
             else if (msg.includes('Tool call') || msg.includes('Tool #') || msg.includes('Tool result')) levelClass = 'level-tool';
-            else if (msg.includes('AgentCore connected') || msg.includes('TTFT') || msg.includes('Agent total response time') || msg.includes('Bedrock invocation') || msg.includes('Presigned URL generated')) levelClass = 'level-perf';
+            else if (msg.includes('Bedrock AgentCore connected') || msg.includes('TTFT') || msg.includes('Agent total response time') || msg.includes('Bedrock invocation') || msg.includes('Presigned URL generated')) levelClass = 'level-perf';
             else if (msg.includes('[voice]') || msg.includes('CONVERSATION') || msg.includes('WebSocket') || msg.includes('connection open') || msg.includes('connection closed') || msg.includes('Voice prompt') || msg.includes('Interrupt') || msg.includes('WS message')) levelClass = 'level-call';
 
             html += '<div class="log-line">' +

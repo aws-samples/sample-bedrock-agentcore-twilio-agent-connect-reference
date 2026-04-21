@@ -1621,7 +1621,7 @@ wheels = [
 ]
 
 [[package]]
-name = "voice-concierge"
+name = "support-agent"
 version = "0.1.0"
 source = { virtual = "." }
 dependencies = [

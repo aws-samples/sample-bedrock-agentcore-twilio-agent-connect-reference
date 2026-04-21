@@ -1,13 +1,13 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: MIT-0
 """
-SkyOwl Airlines voice concierge local tools.
+SkyOwl Airlines support agent local tools.
 
 Local tools run inside the agent process — DynamoDB lookups and seat changes.
 
 "Local tools" vs "Gateway tools": local tools are Python functions decorated
 with @tool that execute in-process. Gateway tools (like check_flight_status)
-are accessed via MCP client through AgentCore Gateway.
+are accessed via MCP client through Bedrock AgentCore Gateway.
 
 Table names derive from PROJECT_NAME env var (e.g., SkyOwlTacReservations).
 
@@ -21,6 +21,8 @@ import os
 
 import boto3
 from strands import tool
+
+# Data compliance: All DynamoDB data is synthetic. See COMPLIANCE.md for data classification.
 
 logger = logging.getLogger(__name__)
 

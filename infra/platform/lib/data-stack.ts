@@ -5,7 +5,7 @@
  *
  * Creates the data-layer resources for the SkyOwl Airlines demo:
  *   - DynamoDB tables for reservations and flights
- *   - IAM managed policy granting DynamoDB access to the AgentCore agent role
+ *   - IAM managed policy granting DynamoDB access to the Bedrock AgentCore agent role
  *
  * All resource names derive from PROJECT_NAME env var (.env).
  *
@@ -23,8 +23,8 @@ import { Construct } from "constructs";
 export interface DataStackProps extends StackProps {
   /** Project name from .env PROJECT_NAME (e.g., "SkyOwlTac") */
   projectName: string;
-  /** Voice concierge agent execution role ARN (from deployed-state.json via sync-agentcore-env) */
-  voiceConciergeRoleArn?: string;
+  /** Support agent execution role ARN (from deployed-state.json via sync-agentcore-env) */
+  supportAgentRoleArn?: string;
 }
 
 export class DataStack extends Stack {
@@ -47,7 +47,7 @@ export class DataStack extends Stack {
       },
       billingMode: dynamodb.BillingMode.PAY_PER_REQUEST,
       encryption: dynamodb.TableEncryption.AWS_MANAGED,
-      pointInTimeRecovery: true,
+      pointInTimeRecoverySpecification: { pointInTimeRecoveryEnabled: true },
       removalPolicy: RemovalPolicy.DESTROY,
     });
 
@@ -63,27 +63,27 @@ export class DataStack extends Stack {
       },
       billingMode: dynamodb.BillingMode.PAY_PER_REQUEST,
       encryption: dynamodb.TableEncryption.AWS_MANAGED,
-      pointInTimeRecovery: true,
+      pointInTimeRecoverySpecification: { pointInTimeRecoveryEnabled: true },
       removalPolicy: RemovalPolicy.DESTROY,
     });
 
     // -----------------------------------------------------------------
     // IAM — DynamoDB policy for agent execution role
     //
-    // The voice_concierge agent runs in AgentCore Runtime and needs
+    // The support_agent runs in Bedrock AgentCore Runtime and needs
     // DynamoDB access for local_tools.py (lookup_reservation, change_seat).
     // The agent role is created by `agentcore deploy` — we import it here
     // and attach a managed policy granting table access.
     //
-    // Requires: VOICE_CONCIERGE_ROLE_ARN set in .env (via `make setup-agentcore`)
+    // Requires: SUPPORT_AGENT_ROLE_ARN set in .env (via `make setup-agentcore`)
     // -----------------------------------------------------------------
     // Security: Customer responsibility — scope IAM policies to specific resources.
-    // AWS responsibility — AgentCore Runtime execution environment security.
-    if (props.voiceConciergeRoleArn) {
+    // AWS responsibility — Bedrock AgentCore Runtime execution environment security.
+    if (props.supportAgentRoleArn) {
       const agentRole = iam.Role.fromRoleArn(
         this,
-        "VoiceConciergeAgentRole",
-        props.voiceConciergeRoleArn,
+        "SupportAgentRole",
+        props.supportAgentRoleArn,
         { mutable: true }
       );
 
@@ -110,7 +110,7 @@ export class DataStack extends Stack {
       agentRole.addManagedPolicy(dynamoPolicy);
     } else {
       console.warn(
-        "WARNING: VOICE_CONCIERGE_ROLE_ARN not set — skipping DynamoDB IAM policy. " +
+        "WARNING: SUPPORT_AGENT_ROLE_ARN not set — skipping DynamoDB IAM policy. " +
           "Run `make setup-agentcore` first."
       );
     }

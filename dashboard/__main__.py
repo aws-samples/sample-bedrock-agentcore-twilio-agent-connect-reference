@@ -29,6 +29,8 @@ from dashboard.app import app  # noqa: E402
 if __name__ == "__main__":
     port = int(os.environ.get("DASHBOARD_PORT", "8899"))
     print(f"SkyOwl Dashboard starting on http://localhost:{port}/dashboard")
-    # Security: Binds to 0.0.0.0 for ECS Fargate container networking — ALB forwards
-    # traffic to the container IP. Not exposed directly to the internet. See SECURITY.md.
-    uvicorn.run(app, host="0.0.0.0", port=port, log_level="info")
+    # Security — Network Configuration (Shared Responsibility):
+    # Binds to 0.0.0.0 for Amazon ECS Fargate container networking.
+    # AWS Responsibility: Fargate host networking, VPC isolation, network interfaces.
+    # Customer Responsibility: Security group configuration, ALB listener rules, HTTPS/TLS termination.
+    uvicorn.run(app, host="0.0.0.0", port=port, log_level="info")  # nosec B104

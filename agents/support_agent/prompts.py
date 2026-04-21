@@ -1,7 +1,7 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: MIT-0
 """
-Voice concierge system prompt.
+Support agent system prompt.
 
 Customer context from Memora (observations, summaries) is appended to this
 system prompt at runtime when available. See main.py websocket_handler.

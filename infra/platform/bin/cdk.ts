@@ -51,7 +51,7 @@ const tacServerEnv: Record<string, string> = {};
 for (const [key, value] of Object.entries(envConfig)) {
   if (
     key.startsWith("TWILIO_") ||
-    key === "VOICE_CONCIERGE_RUNTIME_ARN" ||
+    key === "SUPPORT_AGENT_RUNTIME_ARN" ||
     key === "AGENTCORE_MEMORY_ID"
   ) {
     tacServerEnv[key] = value;
@@ -66,7 +66,7 @@ const dashboardKeys = [
   "TWILIO_TAC_API_KEY",
   "TWILIO_TAC_API_TOKEN",
   "TWILIO_TAC_MEMORY_STORE_ID",
-  "VOICE_CONCIERGE_RUNTIME_ARN",
+  "SUPPORT_AGENT_RUNTIME_ARN",
   "LOG_LEVEL",
 ];
 const dashboardEnv: Record<string, string> = {};
@@ -82,7 +82,7 @@ new DataStack(app, `${projectName}-Data`, {
   env,
   description: `${projectName} — DynamoDB tables, IAM policies`,
   projectName,
-  voiceConciergeRoleArn: envConfig.VOICE_CONCIERGE_ROLE_ARN || undefined,
+  supportAgentRoleArn: envConfig.SUPPORT_AGENT_ROLE_ARN || undefined,
 });
 
 // ---------------------------------------------------------------------------
@@ -98,7 +98,7 @@ new ServerCloudFrontStack(app, `${projectName}-ServerCloudFront`, {
   ecrRepoName,
   tacServerEnv,
   dashboardEnv,
-  voiceConciergeRuntimeArn: envConfig.VOICE_CONCIERGE_RUNTIME_ARN,
+  supportAgentRuntimeArn: envConfig.SUPPORT_AGENT_RUNTIME_ARN,
 });
 
 // ---------------------------------------------------------------------------
@@ -124,6 +124,6 @@ if (hostedZoneId && hostedZoneName && customDomainSubdomain) {
     domainName: fullDomain,
     hostedZoneId,
     hostedZoneName,
-    voiceConciergeRuntimeArn: envConfig.VOICE_CONCIERGE_RUNTIME_ARN,
+    supportAgentRuntimeArn: envConfig.SUPPORT_AGENT_RUNTIME_ARN,
   });
 }

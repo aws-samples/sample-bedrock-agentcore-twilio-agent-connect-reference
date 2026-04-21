@@ -32,7 +32,10 @@ EXPOSE 8899
 HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
     CMD curl -sf http://localhost:8899/dashboard/health > /dev/null || exit 1
 
-# Security: Run as non-root user. See SECURITY.md.
+# Security — Container User Configuration (Shared Responsibility):
+# Runs as non-root user (appuser) following the principle of least privilege.
+# AWS Responsibility: Fargate host security, kernel patching, container runtime isolation.
+# Customer Responsibility: Non-root user configuration, base image updates, vulnerability scanning via ECR scan-on-push.
 RUN groupadd -r appuser && useradd -r -g appuser -s /bin/false appuser
 USER appuser
 

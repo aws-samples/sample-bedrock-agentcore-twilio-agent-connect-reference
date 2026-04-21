@@ -24,6 +24,8 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 
 from dashboard.templates import get_dashboard_html
 
+# For production: add authentication (Amazon Cognito or ALB OIDC) before exposing dashboard endpoints.
+
 logger = logging.getLogger(__name__)
 
 # ---------------------------------------------------------------------------
@@ -62,9 +64,9 @@ logs_client = boto3.client("logs", region_name=AWS_REGION)
 TAC_SERVER_LOG_GROUP = f"/ecs/{PROJECT_NAME}-tac-server"
 logger.info(f"TAC server log group: {TAC_SERVER_LOG_GROUP}")
 
-# Agent: derive from VOICE_CONCIERGE_RUNTIME_ARN
+# Agent: derive from SUPPORT_AGENT_RUNTIME_ARN
 AGENT_LOG_GROUP = ""
-_runtime_arn = os.environ.get("VOICE_CONCIERGE_RUNTIME_ARN", "")
+_runtime_arn = os.environ.get("SUPPORT_AGENT_RUNTIME_ARN", "")
 if _runtime_arn:
     _runtime_id = _runtime_arn.split("/")[-1]
     AGENT_LOG_GROUP = f"/aws/bedrock-agentcore/runtimes/{_runtime_id}-DEFAULT"
@@ -239,7 +241,7 @@ async def get_server_logs(minutes: int = 5):
 
 @app.get("/dashboard/api/logs/agent")
 async def get_agent_logs(minutes: int = 5):
-    """Fetch AgentCore agent logs from CloudWatch.
+    """Fetch Bedrock AgentCore agent logs from CloudWatch.
 
     Filters out botocore, startup, and instrumentation noise.
     """

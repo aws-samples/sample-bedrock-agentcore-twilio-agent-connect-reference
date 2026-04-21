@@ -3,34 +3,29 @@
 
 # Agents
 
-Strands AI agents deployed to [AWS Bedrock AgentCore Runtime](https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/).
+Strands AI agents deployed to [Amazon Bedrock AgentCore Runtime](https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/).
 
-## Voice Concierge (`voice_concierge/`)
+## Support Agent (`support_agent/`)
 
 Front-door agent for SkyOwl Airlines customer service. Handles:
 - Reservation lookup (confirmation code + last name verification)
 - Seat changes (checks availability, updates reservation)
 - Flight status and available seats
-- Handoff to refund_manager for refund requests
-
-## Refund Manager (`refund_manager/`)
-
-Backend agent for refund processing. Invoked by voice_concierge via agent-to-agent handoff. (Coming soon)
 
 ## How It Works
 
-Agent code lives here in `agents/`. When you run `make setup-agentcore`, the [AgentCore CLI](https://github.com/aws/agentcore-cli) creates a project at `infra/{PROJECT_NAME}/` and references agent code via relative paths (`../../agents/voice_concierge/`).
+Agent code lives here in `agents/`. When you run `make setup-agentcore`, the [Bedrock AgentCore CLI](https://github.com/aws/agentcore-cli) creates a project at `infra/{PROJECT_NAME}/` and references agent code via relative paths (`../../agents/support_agent/`).
 
 Key commands (run from `infra/{PROJECT_NAME}/`):
 
 ```bash
-agentcore dev --runtime voice_concierge --logs    # Run agent locally
-agentcore deploy -y                                # Deploy to AWS
-agentcore status                                   # Check deployment
-agentcore invoke "Hello" --runtime voice_concierge --stream
+agentcore dev --runtime support_agent --logs    # Run agent locally
+agentcore deploy -y                              # Deploy to AWS
+agentcore status                                 # Check deployment
+agentcore invoke "Hello" --runtime support_agent --stream
 ```
 
-See [AgentCore CLI docs](https://github.com/aws/agentcore-cli) for full command reference.
+See [Bedrock AgentCore CLI docs](https://github.com/aws/agentcore-cli) for full command reference.
 
 ## Modifying Agents
 
@@ -58,7 +53,3 @@ Seed data: 3 passengers on delayed OWL-101 (SFO → JFK, May 15). OWL-202 is the
 - Richard Hendricks (SKY111) — Platinum
 - Monica Hall (SKY222) — Gold
 - Erlich Bachman (SKY333) — Guest
-
-**Not yet available:**
-- Refund requests (coming soon — refund_manager agent)
-- Rebooking to OWL-202 (coming soon)

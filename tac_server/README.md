@@ -3,7 +3,7 @@
 
 # TAC Server
 
-Production [Twilio Agent Connect (TAC)](https://github.com/twilio/twilio-agent-connect-python) server. Handles WebSocket connections from Twilio ConversationRelay and forwards voice interactions to the AgentCore Runtime agent.
+Production [Twilio Agent Connect (TAC)](https://github.com/twilio/twilio-agent-connect-python) server. Handles WebSocket connections from Twilio ConversationRelay and forwards voice interactions to the Bedrock AgentCore Runtime agent.
 
 ## Files
 
@@ -18,7 +18,7 @@ Production [Twilio Agent Connect (TAC)](https://github.com/twilio/twilio-agent-c
 2. TAC server responds with TwiML pointing to `wss://{domain}/ws`
 3. Twilio opens a WebSocket (ConversationRelay protocol)
 4. TAC server creates a Maestro conversation + retrieves Conversation Memory
-5. User speech (STT by Twilio) forwarded to AgentCore agent via presigned WebSocket
+5. User speech (STT by Twilio) forwarded to Bedrock AgentCore agent via presigned WebSocket
 6. Agent response tokens stream back through TAC server to Twilio (TTS)
 
 ## Running

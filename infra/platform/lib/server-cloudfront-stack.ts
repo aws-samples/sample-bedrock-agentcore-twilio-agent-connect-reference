@@ -60,8 +60,8 @@ export interface ServerCloudFrontStackProps extends StackProps {
   ecrRepoName: string;
   tacServerEnv: Record<string, string>;
   dashboardEnv: Record<string, string>;
-  /** AgentCore Runtime ARN for the voice concierge agent (scoped IAM) */
-  voiceConciergeRuntimeArn: string;
+  /** Bedrock AgentCore Runtime ARN for the support agent (scoped IAM) */
+  supportAgentRuntimeArn: string;
 }
 
 export class ServerCloudFrontStack extends Stack {
@@ -72,7 +72,7 @@ export class ServerCloudFrontStack extends Stack {
   ) {
     super(scope, id, props);
 
-    const { projectName, ecrRepoName, tacServerEnv, dashboardEnv, voiceConciergeRuntimeArn } = props;
+    const { projectName, ecrRepoName, tacServerEnv, dashboardEnv, supportAgentRuntimeArn } = props;
 
     // -----------------------------------------------------------------
     // VPC — default VPC (reference architecture simplicity)
@@ -119,6 +119,8 @@ export class ServerCloudFrontStack extends Stack {
       bucketName: `${projectName.toLowerCase()}-access-logs-${this.account}-${suffix}`,
       encryption: s3.BucketEncryption.S3_MANAGED,
       blockPublicAccess: s3.BlockPublicAccess.BLOCK_ALL,
+      objectOwnership: s3.ObjectOwnership.OBJECT_WRITER,
+      versioned: true,
       enforceSSL: true,
       removalPolicy: RemovalPolicy.DESTROY,
       autoDeleteObjects: true,
@@ -178,13 +180,24 @@ export class ServerCloudFrontStack extends Stack {
       assumedBy: new iam.ServicePrincipal("ecs-tasks.amazonaws.com"),
     });
 
-    // Security: Scoped to specific runtime ARN (least privilege).
-    // AWS responsibility: AgentCore Runtime infrastructure. Customer responsibility: IAM scoping.
+    // Security — Bedrock AgentCore Runtime IAM (Shared Responsibility):
+    // Grants 5 specific invoke actions scoped to project runtime ARN pattern (least privilege).
+    // AWS Responsibility: Bedrock AgentCore Runtime infrastructure, microVM isolation, presigned URL generation.
+    // Customer Responsibility: IAM policy scoping, input validation, prompt injection prevention, session management.
+    // For production: configure Amazon Bedrock Guardrails for content filtering and prompt attack prevention.
     tacServerTaskRole.addToPrincipalPolicy(
       new iam.PolicyStatement({
         effect: iam.Effect.ALLOW,
-        actions: ["bedrock-agentcore:InvokeAgentRuntime"],
-        resources: [voiceConciergeRuntimeArn],
+        actions: [
+          "bedrock-agentcore:InvokeAgentRuntime",
+          "bedrock-agentcore:InvokeAgentRuntimeCommand",
+          "bedrock-agentcore:InvokeAgentRuntimeForUser",
+          "bedrock-agentcore:InvokeAgentRuntimeWithWebSocketStream",
+          "bedrock-agentcore:InvokeAgentRuntimeWithWebSocketStreamForUser",
+        ],
+        resources: [
+          `arn:aws:bedrock-agentcore:${this.region}:${this.account}:runtime/${projectName}*`,
+        ],
       })
     );
 
@@ -282,8 +295,10 @@ export class ServerCloudFrontStack extends Stack {
       })
     );
 
-    // Security: Scoped to project log groups. AWS responsibility: log infrastructure.
-    // Customer responsibility: access controls and retention policies. See SECURITY.md.
+    // Security — Amazon CloudWatch Logs IAM (Shared Responsibility):
+    // Grants DescribeLogGroups and FilterLogEvents scoped to project log group patterns.
+    // AWS Responsibility: CloudWatch Logs infrastructure, storage encryption, log delivery.
+    // Customer Responsibility: Log group access policies, retention configuration, sensitive data redaction.
     dashboardTaskRole.addToPrincipalPolicy(
       new iam.PolicyStatement({
         effect: iam.Effect.ALLOW,

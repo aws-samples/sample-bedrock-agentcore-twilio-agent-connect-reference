@@ -3,13 +3,11 @@
 
 #!/usr/bin/env python3
 """
-Sync .env with deployed AgentCore state.
+Sync .env with deployed Bedrock AgentCore state.
 
 Reads {PROJECT_NAME}/agentcore/.cli/deployed-state.json and updates .env with:
-  - VOICE_CONCIERGE_RUNTIME_ARN
-  - VOICE_CONCIERGE_ROLE_ARN
-  - REFUND_MANAGER_RUNTIME_ARN
-  - REFUND_MANAGER_ROLE_ARN
+  - SUPPORT_AGENT_RUNTIME_ARN
+  - SUPPORT_AGENT_ROLE_ARN
   - AGENTCORE_MEMORY_ID
 
 Usage:
@@ -71,6 +69,11 @@ def main() -> None:
     state_file = os.path.join(
         PROJECT_DIR, "infra", project_name, "agentcore", ".cli", "deployed-state.json"
     )
+    # Security: Validate path stays within project directory to prevent path traversal
+    state_file = os.path.realpath(state_file)
+    if not state_file.startswith(os.path.realpath(PROJECT_DIR)):
+        logger.error(f"Path traversal detected: {state_file}")
+        sys.exit(1)
 
     if not os.path.exists(state_file):
         logger.error(
@@ -88,35 +91,20 @@ def main() -> None:
 
     updated = 0
 
-    # Voice concierge
-    vc_key = "voice_concierge"
-    if vc_key in runtimes:
-        vc = runtimes[vc_key]
-        if vc.get("runtimeArn"):
-            update_env("VOICE_CONCIERGE_RUNTIME_ARN", vc["runtimeArn"])
-            logger.info(f"VOICE_CONCIERGE_RUNTIME_ARN={vc['runtimeArn'][:60]}...")
+    # Support agent
+    sa_key = "support_agent"
+    if sa_key in runtimes:
+        sa = runtimes[sa_key]
+        if sa.get("runtimeArn"):
+            update_env("SUPPORT_AGENT_RUNTIME_ARN", sa["runtimeArn"])
+            logger.info(f"SUPPORT_AGENT_RUNTIME_ARN={sa['runtimeArn'][:60]}...")
             updated += 1
-        if vc.get("roleArn"):
-            update_env("VOICE_CONCIERGE_ROLE_ARN", vc["roleArn"])
-            logger.info(f"VOICE_CONCIERGE_ROLE_ARN={vc['roleArn'][:60]}...")
-            updated += 1
-    else:
-        logger.warning(f"Agent '{vc_key}' not found in deployed state.")
-
-    # Refund manager
-    rm_key = "refund_manager"
-    if rm_key in runtimes:
-        rm = runtimes[rm_key]
-        if rm.get("runtimeArn"):
-            update_env("REFUND_MANAGER_RUNTIME_ARN", rm["runtimeArn"])
-            logger.info(f"REFUND_MANAGER_RUNTIME_ARN={rm['runtimeArn'][:60]}...")
-            updated += 1
-        if rm.get("roleArn"):
-            update_env("REFUND_MANAGER_ROLE_ARN", rm["roleArn"])
-            logger.info(f"REFUND_MANAGER_ROLE_ARN={rm['roleArn'][:60]}...")
+        if sa.get("roleArn"):
+            update_env("SUPPORT_AGENT_ROLE_ARN", sa["roleArn"])
+            logger.info(f"SUPPORT_AGENT_ROLE_ARN={sa['roleArn'][:60]}...")
             updated += 1
     else:
-        logger.warning(f"Agent '{rm_key}' not found in deployed state.")
+        logger.warning(f"Agent '{sa_key}' not found in deployed state.")
 
     # Memory
     mem_key = "shared"

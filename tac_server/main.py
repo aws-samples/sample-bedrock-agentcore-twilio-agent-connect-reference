@@ -4,13 +4,13 @@
 SkyOwl Airlines TAC Server — BedrockAgentCoreConnector Edition.
 
 Uses the tac-aws BedrockAgentCoreConnector to bridge Twilio ConversationRelay to
-AgentCore-deployed Strands agents. The connector handles WebSocket connection pooling,
+Bedrock AgentCore-deployed Strands agents. The connector handles WebSocket connection pooling,
 streaming, interrupt forwarding, and memory context injection internally. We provide
 three policy functions: how to connect, what to send, and how to invoke via HTTP.
 
 Architecture (dual-runtime pattern):
-  Voice:  Persistent WebSocket → AgentCore agent (~50ms streaming latency)
-  SMS:    HTTP invoke_agent_runtime → AgentCore agent (buffered response)
+  Voice:  Persistent WebSocket → Bedrock AgentCore agent (~50ms streaming latency)
+  SMS:    HTTP invoke_agent_runtime → Bedrock AgentCore agent (buffered response)
 
 This file replaces the manual implementation in main-tac.py (348 lines → ~110 lines).
 The original is preserved for reference.
@@ -18,11 +18,14 @@ The original is preserved for reference.
 References:
 - BedrockAgentCoreConnector: aws-twilio-agent-connect-python/src/tac_aws/connectors/
 - TAC SDK patterns: twilio-agent-connect-python/examples/channels/voice_escalation.py
-- AgentCore presigned URLs: https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/runtime-invoke.html
+- Bedrock AgentCore presigned URLs: https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/runtime-invoke.html
 """
 
-# Data residency: Customer PII (profiles, conversation transcripts, sentiment)
-# is stored by Twilio, not AWS. AWS stores only synthetic demo data. See SECURITY.md.
+# Security — Data Residency (Shared Responsibility):
+# Customer PII (profiles, conversation transcripts, sentiment) is stored by Twilio, not AWS.
+# AWS Responsibility: Infrastructure security for DynamoDB (synthetic data only), CloudWatch Logs (ephemeral).
+# Customer Responsibility: Twilio account security, data classification, ensuring no real PII enters AWS.
+# For production: configure Amazon Bedrock Guardrails for content filtering and prompt attack prevention.
 
 import json
 import logging
@@ -41,7 +44,7 @@ from tac.server import TACFastAPIServer
 from tac.server.config import TACServerConfig
 from tac.session import ThreadSafeSessionManager
 
-# AgentCore Runtime — presigned WebSocket URLs to deployed agents
+# Bedrock AgentCore Runtime — presigned WebSocket URLs to deployed agents
 # Reference: https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/runtime-invoke.html
 from bedrock_agentcore.runtime import AgentCoreRuntimeClient
 
@@ -69,9 +72,9 @@ logging.basicConfig(
 # Configuration
 # ---------------------------------------------------------------------------
 
-# AgentCore Runtime — set by `make setup-agentcore`
-AGENTCORE_RUNTIME_ARN = os.environ.get("VOICE_CONCIERGE_RUNTIME_ARN") or exit(
-    "VOICE_CONCIERGE_RUNTIME_ARN not set. Run: make setup-agentcore"
+# Bedrock AgentCore Runtime — set by `make setup-agentcore`
+AGENTCORE_RUNTIME_ARN = os.environ.get("SUPPORT_AGENT_RUNTIME_ARN") or exit(
+    "SUPPORT_AGENT_RUNTIME_ARN not set. Run: make setup-agentcore"
 )
 AWS_REGION = os.environ.get("AWS_REGION", "us-east-1")
 
@@ -81,18 +84,18 @@ tac = TAC(config=TACConfig.from_env())
 
 
 # ═══════════════════════════════════════════════════════════════════════════
-# 1. WebSocket Factory — HOW to connect to AgentCore (called once per session)
+# 1. WebSocket Factory — HOW to connect to Bedrock AgentCore (called once per session)
 # ═══════════════════════════════════════════════════════════════════════════
 # The connector pools connections per session and reuses them across turns.
 # We control the session_id: profile_id provides cross-call continuity — a
-# returning caller identified by Memora reconnects to the same AgentCore
+# returning caller identified by Memora reconnects to the same Bedrock AgentCore
 # microVM with full conversation history (within 15-min idle timeout).
-# Reference: agents/voice_concierge/main.py for the agent-side WebSocket handler.
+# Reference: agents/support_agent/main.py for the agent-side WebSocket handler.
 agentcore_client = AgentCoreRuntimeClient(region=AWS_REGION)
 
 
 async def create_websocket(context: ConversationSession) -> "WebSocketClientProtocol":
-    """Create WebSocket connection to AgentCore agent.
+    """Create WebSocket connection to Bedrock AgentCore agent.
 
     Uses profile_id (stable across calls via Memora identity) for session
     continuity. Falls back to conversation_id for new/unidentified callers.
@@ -106,19 +109,19 @@ async def create_websocket(context: ConversationSession) -> "WebSocketClientProt
         )
         ws = await websockets.connect(presigned_url)
         logger.info(
-            f"[{context.channel}] AgentCore connected: session_id={session_id} "
+            f"[{context.channel}] Bedrock AgentCore connected: session_id={session_id} "
             f"({(time.time() - start) * 1000:.0f}ms)"
         )
         return ws
     except Exception as e:
-        logger.error(f"[{context.channel}] AgentCore connection failed: session_id={session_id}, error={e}")
+        logger.error(f"[{context.channel}] Bedrock AgentCore connection failed: session_id={session_id}, error={e}")
         raise
 
 
 # ═══════════════════════════════════════════════════════════════════════════
 # 2. Payload Builder — WHAT to send to the agent (called every turn)
 # ═══════════════════════════════════════════════════════════════════════════
-# Wire protocol matches agents/voice_concierge/main.py expectations:
+# Wire protocol matches agents/support_agent/main.py expectations:
 #   {"type": "prompt", "voicePrompt": "...", "memoryContext": "..."}
 # The agent enriches its system_prompt with memoryContext (not message history)
 # to avoid polluting downstream memory systems.
@@ -129,7 +132,7 @@ def build_websocket_payload(
     user_message: str,
     memory_context: str | None,
 ) -> dict[str, Any]:
-    """Build WebSocket message payload for the AgentCore agent."""
+    """Build WebSocket message payload for the Bedrock AgentCore agent."""
     if not user_message or len(user_message) > 10000:
         raise ValueError("user_message must be a non-empty string under 10000 characters")
     session_id = context.profile_id or context.conversation_id
@@ -265,6 +268,8 @@ if __name__ == "__main__":
     port = int(os.environ.get("TWILIO_TAC_SERVER_PORT", "8000"))
     logger.info(f"Domain from env for /twiml /ws: TWILIO_TAC_VOICE_PUBLIC_DOMAIN={os.environ.get('TWILIO_TAC_VOICE_PUBLIC_DOMAIN', '')}")
     logger.info("SkyOwl TAC Server (aws-tac agentcore connector) starting")
-    # Security: Binds to 0.0.0.0 for ECS Fargate container networking — ALB forwards
-    # traffic to the container IP. Not exposed directly to the internet. See SECURITY.md.
-    uvicorn.run(app, host="0.0.0.0", port=port, log_level="info")
+    # Security — Network Configuration (Shared Responsibility):
+    # Binds to 0.0.0.0 for Amazon ECS Fargate container networking.
+    # AWS Responsibility: Fargate host networking, VPC isolation, network interfaces.
+    # Customer Responsibility: Security group configuration, ALB listener rules, HTTPS/TLS termination.
+    uvicorn.run(app, host="0.0.0.0", port=port, log_level="info")  # nosec B104
