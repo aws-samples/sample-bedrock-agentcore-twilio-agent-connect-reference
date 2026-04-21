@@ -24,7 +24,7 @@ framework and model.
 
 This repository shows production patterns for Twilio + AWS integration:
 customer memory handling, deploying agents on managed Bedrock AgentCore, use of
-the AgentCore CLI, local and gateway tool use, CDK stacks for all AWS
+the Bedrock AgentCore CLI, local and gateway tool use, CDK stacks for all AWS
 resources, and documented architectural decisions that developers can reason
 through in code.
 
@@ -36,10 +36,10 @@ setup to iterate with real Twilio phone calls.
 ## Key Highlights
 
 1. **Twilio + AWS Integration Patterns** — Production-ready patterns for connecting Twilio Sierra with Amazon Bedrock AgentCore, usable as a starting point for your own agents.
-2. **Low-Latency Bidirectional Voice Streaming** — WebSocket-based streaming from ConversationRelay through TAC to AgentCore Runtime, optimized for voice-first interactions.
+2. **Low-Latency Bidirectional Voice Streaming** — WebSocket-based streaming from ConversationRelay through TAC to Bedrock AgentCore Runtime, optimized for voice-first interactions.
 3. **Conversation Lifecycle Orchestration** — Maestro manages the full conversation lifecycle with a single `conversation_id` across any channel.
 4. **Customer Memory Across Calls** — Memora recalls observations and summaries from previous interactions, injected into the agent's context automatically.
-5. **Two Purpose-Built Agents** — Voice concierge (front-door, Claude Haiku + DynamoDB tools) and refund manager (backend policy engine), built on Strands Agents SDK.
+5. **Purpose-Built Agent** — Support agent (Claude Haiku + DynamoDB tools) for voice and SMS customer service, built on Strands Agents SDK.
 6. **Three Development Flows** — Local browser testing, ngrok with real Twilio calls, and full production on ECS Fargate — all via simple `make` commands.
 7. **Infrastructure as Code** — CDK stacks for DynamoDB, ECR, ECS, ALB, Route 53, and ACM. Deploy or tear down with one command.
 
@@ -53,7 +53,7 @@ setup to iterate with real Twilio phone calls.
 - [AgentCore CLI v0.6.0+](https://github.com/aws/agentcore-cli)
 - Git access to [TAC Python SDK](https://github.com/twilio/twilio-agent-connect-python) (private beta)
 
-`make setup` will auto-install UV and AgentCore CLI if missing. AgentCore CLI requires Node.js >= 18.
+`make setup` can auto-install UV and Bedrock AgentCore CLI if missing. Bedrock AgentCore CLI requires Node.js >= 18.
 
 **Optional:**
 
@@ -68,7 +68,7 @@ cd twilio-tac-agentcore-reference
 cp .env.example .env              # Fill in your Twilio + AWS credentials
 
 make setup                        # Check prereqs, install dependencies
-make setup-agentcore              # Deploy agents to AgentCore Runtime
+make setup-agentcore              # Deploy agents to Bedrock AgentCore Runtime
 make setup-twilio-tac             # Create Twilio resources (Memory, CI, Maestro)
 make deploy-application           # DynamoDB tables + IAM + seed data
 
@@ -102,8 +102,7 @@ OWL-202 flies the same route next week — the rebooking option.
 
 ```
 agents/                    Agent source code
-  voice_concierge/         Front-door voice agent (Claude Haiku + DynamoDB tools)
-  refund_manager/          Backend refund processor (coming soon)
+  support_agent/           Customer service agent (Claude Haiku + DynamoDB tools)
 tac_server/                TAC server + Dockerfile
   main.py                  FastAPI server — voice channel, Memora, Maestro, CI
   cr_config.py             ConversationRelay settings (TTS/STT, greeting)
@@ -123,11 +122,11 @@ $ make help
 ```
 
 ```
-Twilio TAC + AgentCore Reference Architecture
+Twilio TAC + Bedrock AgentCore Reference Architecture
 
   Setup (run once, in order):
     setup                Check prerequisites, configure .env, install dependencies
-    setup-agentcore      Create AgentCore project, deploy agents, sync ARNs
+    setup-agentcore      Create Bedrock AgentCore project, deploy agents, sync ARNs
     setup-twilio-tac     Create Twilio resources (Memory + CI + Maestro)
     deploy-application   DynamoDB tables + IAM policies + seed test data
 
@@ -148,7 +147,7 @@ Twilio TAC + AgentCore Reference Architecture
 cd infra/{PROJECT_NAME} && agentcore status
 
 # Invoke deployed agent directly
-cd infra/{PROJECT_NAME} && agentcore invoke "Hello" --runtime voice_concierge --stream
+cd infra/{PROJECT_NAME} && agentcore invoke "Hello" --runtime support_agent --stream
 
 # Redeploy after agent code changes
 cd infra/{PROJECT_NAME} && agentcore deploy -y
@@ -179,9 +178,8 @@ cd infra/{PROJECT_NAME} && agentcore deploy -y
 │  └─────────────────────────────┬────────────────────────────────────────────┘  │
 │                                │ ws (presigned URL)                            │
 │  ┌─────────────────────────────┼────────────────────────────────────────────┐  │
-│  │ AgentCore                   ▼                                            │  │
-│  │  Runtime: voice_concierge (Strands, Claude Haiku for fast responses)     │  │
-│  │  Runtime: refund_manager (Nova Pro for thinking, coming soon)            │  │
+│  │ Bedrock AgentCore              ▼                                            │  │
+│  │  Runtime: support_agent (Strands, Claude Haiku for fast responses)       │  │
 │  │  Tools: lookup_reservation, lookup_available_seats, change_seat          │  │
 │  │  Gateway: MCP tools (coming soon)                                        │  │
 │  └─────────────────────────────┬────────────────────────────────────────────┘  │
@@ -205,9 +203,8 @@ See [SECURITY.md](SECURITY.md) for the security architecture, threat model, and 
 | Maestro | Conversation orchestrator — links Memory + CI, manages lifecycle | Twilio Sierra |
 | Memora | Customer memory — observations and summaries persisted across calls | Twilio Sierra |
 | Conversation Intelligence | Real-time sentiment analysis, post-call summaries | Twilio Sierra |
-| AgentCore Runtime | Fully managed agent hosting, presigned WebSocket connections | AWS Bedrock |
-| voice_concierge | Front-door voice agent — Claude Haiku with DynamoDB tools | Strands Agents SDK |
-| refund_manager | Backend refund processor, policy engine (coming soon) | Strands Agents SDK |
+| Bedrock AgentCore Runtime | Fully managed agent hosting, presigned WebSocket connections | AWS Bedrock |
+| support_agent | Customer service agent — Claude Haiku with DynamoDB tools | Strands Agents SDK |
 
 ## References
 

@@ -1,10 +1,10 @@
-# Twilio TAC + AgentCore Reference Architecture — Workspace Guide
+# Twilio TAC + Bedrock AgentCore Reference Architecture — Workspace Guide
 
 ## Project Overview
 
-Reference architecture for building Agentic AI voice applications using Twilio Agent Connect (TAC) and AWS Bedrock AgentCore. Demonstrates production-grade WebSocket-based streaming, Twilio Conversation Memory, Conversation Orchestrator, Conversation Intelligence, and ConversationRelay integrated with Strands agents deployed via AgentCore CLI.
+Reference architecture for building Agentic AI voice applications using Twilio Agent Connect (TAC) and Amazon Bedrock AgentCore. Demonstrates production-grade WebSocket-based streaming, Twilio Conversation Memory, Conversation Orchestrator, Conversation Intelligence, and ConversationRelay integrated with Strands agents deployed via Bedrock AgentCore CLI.
 
-Demo application: SkyOwl Airlines with two Strands agents — `voice_concierge` (front-door voice agent) and `refund_manager` (backend refund processing agent).
+Demo application: SkyOwl Airlines with a Strands agent — `support_agent` (customer service agent for voice and SMS).
 
 ## File References
 
@@ -16,15 +16,11 @@ Demo application: SkyOwl Airlines with two Strands agents — `voice_concierge` 
 ```
 twilio-tac-agentcore-reference/
 ├── agents/                        Agent source code
-│   ├── voice_concierge/           Front-door voice agent
-│   │   ├── main.py                Agent entrypoint (@app.entrypoint, @app.websocket)
-│   │   ├── prompts.py             System prompt
-│   │   ├── local_tools.py         DynamoDB tools (lookup_reservation, change_seat, etc.)
-│   │   └── pyproject.toml         Agent dependencies (strands-agents, boto3)
-│   └── refund_manager/            Backend refund agent
-│       ├── main.py                Agent entrypoint
+│   └── support_agent/             Customer service agent
+│       ├── main.py                Agent entrypoint (@app.entrypoint, @app.websocket)
 │       ├── prompts.py             System prompt
-│       └── pyproject.toml         Agent dependencies
+│       ├── local_tools.py         DynamoDB tools (lookup_reservation, change_seat, etc.)
+│       └── pyproject.toml         Agent dependencies (strands-agents, boto3)
 │
 ├── tac_server/                    TAC server (AWS TAC connector)
 │   ├── main.py                    Server entrypoint
@@ -44,7 +40,7 @@ twilio-tac-agentcore-reference/
 │   │   ├── lib/data-stack.ts      DynamoDB tables + IAM policies
 │   │   ├── lib/server-cloudfront-stack.ts   ECS + HTTP ALB + CloudFront + TAC server + Dashboard
 │   │   └── lib/server-custom-domain-stack.ts  ECS + HTTPS ALB + Route 53 + ACM + TAC server + Dashboard
-│   └── {PROJECT_NAME}/            AgentCore CLI project (GITIGNORED, generated)
+│   └── {PROJECT_NAME}/            Bedrock AgentCore CLI project (GITIGNORED, generated)
 │       └── agentcore/             agentcore.json, aws-targets, CDK, deployed state
 │
 ├── scripts/
@@ -82,9 +78,9 @@ Three ways to run. Can run any or all simultaneously (separate infrastructure, n
 
 | Flow | TAC Server | Agent | Infrastructure | Run |
 |------|-----------|-------|---------------|-----|
-| ngrok | Local (port 8000) | Deployed AgentCore Runtime | Local + ngrok tunnel | `make run-ngrok` |
-| CloudFront | ECS Fargate | Deployed AgentCore Runtime | ECS + ALB + CloudFront | `make run-cloudfront` |
-| Custom Domain | ECS Fargate | Deployed AgentCore Runtime | ECS + ALB + Route 53 + ACM | `make run-custom-domain` |
+| ngrok | Local (port 8000) | Deployed Bedrock AgentCore Runtime | Local + ngrok tunnel | `make run-ngrok` |
+| CloudFront | ECS Fargate | Deployed Bedrock AgentCore Runtime | ECS + ALB + CloudFront | `make run-cloudfront` |
+| Custom Domain | ECS Fargate | Deployed Bedrock AgentCore Runtime | ECS + ALB + Route 53 + ACM | `make run-custom-domain` |
 
 `TWILIO_TAC_VOICE_PUBLIC_DOMAIN` is auto-populated by each `make run-*` command with the correct domain (ngrok URL, CloudFront domain, or custom domain). Do not set manually.
 
@@ -94,7 +90,7 @@ Three ways to run. Can run any or all simultaneously (separate infrastructure, n
 ```
 make setup-environment   → validates .env, checks prereqs, uv sync
 make setup-twilio        → creates Twilio resources, syncs IDs to .env
-make setup-aws           → deploys AgentCore agents + DynamoDB + seeds data
+make setup-aws           → deploys Bedrock AgentCore agents + DynamoDB + seeds data
 ```
 
 ### Run (choose one or both)
@@ -118,7 +114,7 @@ Single `.env` at project root. Layout follows make sequence:
 
 | Section | Contents | Set By |
 |---------|----------|--------|
-| 1: Required | PROJECT_NAME, AWS_REGION, LOG_LEVEL, Twilio creds, AgentCore memory config | Developer (manual) |
+| 1: Required | PROJECT_NAME, AWS_REGION, LOG_LEVEL, Twilio creds, Bedrock AgentCore memory config | Developer (manual) |
 | 2: Twilio TAC [auto] | API Key/Token, Orchestrator ID, Memory Store ID, CI ID, voice domain, SDK defaults | `make setup-twilio` + `make run-*` |
 | 3: AWS Setup [auto] | Runtime ARNs, Role ARNs, Memory ID | `make setup-aws` |
 | 4: Custom Domain (optional) | HOSTED_ZONE_ID, HOSTED_ZONE_NAME, CUSTOM_DOMAIN_SUBDOMAIN | Developer (only for `make run-custom-domain`) |
@@ -129,17 +125,17 @@ Convention: `TWILIO_TAC_*` prefix for all Twilio variables. TAC SDK reads via `T
 
 | Stack | CloudFormation Name | Deployed By | Resources |
 |-------|-------------------|-------------|-----------|
-| AgentCore | `AgentCore-{PROJECT}-default` | `make setup-aws` | Agent runtimes, memory, IAM |
+| Bedrock AgentCore | `AgentCore-{PROJECT}-default` | `make setup-aws` | Agent runtimes, memory, IAM |
 | Data | `{PROJECT}-Data` | `make setup-aws` | DynamoDB tables, IAM policy on agent roles |
 | ServerCloudFront | `{PROJECT}-ServerCloudFront` | `make run-cloudfront` | ECS cluster, HTTP ALB, CloudFront, TAC server, Dashboard |
 | ServerCustomDomain | `{PROJECT}-ServerCustomDomain` | `make run-custom-domain` | ECS cluster, HTTPS ALB, Route 53, ACM, TAC server, Dashboard |
 
 ServerCloudFront and ServerCustomDomain are independent, self-contained stacks. Both can be deployed simultaneously. ECR repo is created by Makefile (shared between both stacks).
 
-## AgentCore CLI Conventions
+## Bedrock AgentCore CLI Conventions
 
-- **Agent naming**: Plain names (`voice_concierge`, `refund_manager`). CDK prepends project name → `{PROJECT_NAME}_voice_concierge`.
-- **BYO pattern**: `agentcore add agent --type byo --code-location ../../agents/voice_concierge/`
+- **Agent naming**: Plain names (`support_agent`). CDK prepends project name → `{PROJECT_NAME}_support_agent`.
+- **BYO pattern**: `agentcore add agent --type byo --code-location ../../agents/support_agent/`
 - **Project creation**: `agentcore create` runs from `infra/`, creates `{PROJECT_NAME}/` as child.
 - **aws-targets.json**: Auto-filled by `setup-agentcore.sh`.
 - **PROJECT_NAME**: Letters and numbers only, max 32 characters.
@@ -171,7 +167,7 @@ Deployed as a separate ECS service behind the same ALB, routed via `/dashboard*`
 
 ## Code Rules
 
-- **SDK Fidelity**: Use TAC SDK and AgentCore SDK classes directly. No custom wrappers.
+- **SDK Fidelity**: Use TAC SDK and Bedrock AgentCore SDK classes directly. No custom wrappers.
 - **Flat code**: Prefer readability over DRY. Duplication OK for self-contained modules.
 - **No secrets in git**: `.env` is gitignored. `.env.example` has empty credential fields.
 - **Port convention**: 8000 (TAC server), 8899 (dashboard).
@@ -183,14 +179,14 @@ Deployed as a separate ECS service behind the same ALB, routed via `/dashboard*`
 |----------|-----|
 | Two self-sufficient CDK stacks (ServerCloudFront, ServerCustomDomain) | Each stack is independent, can coexist. No mode switching, no env var tricks. |
 | CloudFront as default production path | No custom domain required. Auto-generated `*.cloudfront.net` with TLS. Simplest setup for workshops. |
-| Agent code at `agents/` root, not inside agentcore project | Cleaner git. AgentCore CLI files gitignored. |
+| Agent code at `agents/` root, not inside agentcore project | Cleaner git. Bedrock AgentCore CLI files gitignored. |
 | Single `.env` | One source of truth. `make run-*` auto-populates domain. |
 | `TWILIO_TAC_*` prefix only | TAC SDK reads `TWILIO_TAC_*`. No duplicate variables. |
 | ECR repo via Makefile (not CDK) | Avoids chicken-and-egg: images must exist before ECS service starts. |
 
 ## Reference Documentation
 
-### AWS Bedrock AgentCore
+### Amazon Bedrock AgentCore
 - Developer Guide: https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/
 - AgentCore CLI: https://github.com/aws/agentcore-cli
 - AgentCore CDK Construct: https://constructs.dev/packages/@aws/agentcore-cdk
@@ -202,3 +198,7 @@ Deployed as a separate ECS service behind the same ALB, routed via `/dashboard*`
 - Conversation Orchestrator API: https://www.twilio.com/docs/api/conversations/v2
 - Conversation Intelligence API: https://www.twilio.com/docs/api/intelligence/v3
 - ConversationRelay: https://www.twilio.com/docs/voice/twiml/connect/conversationrelay
+
+## License
+
+This project is licensed under the MIT-0 License. See [LICENSE](LICENSE).

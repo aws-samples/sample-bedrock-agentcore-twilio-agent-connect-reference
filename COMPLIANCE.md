@@ -3,7 +3,7 @@
 ## GenAI Use Case Classification
 
 - **Use case**: Fictitious demo airline customer service (not health, financial, legal, or safety-critical)
-- **Application**: SkyOwl Airlines voice concierge — handles reservation lookup, seat changes, and flight status for a fictional airline
+- **Application**: SkyOwl Airlines support agent — handles reservation lookup, seat changes, and flight status for a fictional airline
 - **Risk category**: Low — no real customers, no real financial transactions, no real PII
 - **Prohibited categories**: This application does not involve health decisions, financial advice, legal counsel, or safety-critical systems
 
@@ -11,11 +11,36 @@
 
 | Component | Source | License / Approval |
 |-----------|--------|-------------------|
-| Claude Haiku (LLM) | Amazon Bedrock marketplace | Pre-approved via Bedrock marketplace. No custom fine-tuning or BYOK. |
+| Claude Haiku (LLM) | Amazon Bedrock marketplace | Pre-approved via Amazon Bedrock marketplace. No custom fine-tuning or BYOK. |
 | Strands Agents SDK | [github.com/strands-agents](https://github.com/strands-agents/sdk-python) | Apache-2.0 open source |
 | Amazon Bedrock AgentCore | AWS service | AWS managed service |
 | Twilio Agent Connect (TAC) SDK | Twilio private beta | Twilio partner agreement — private beta access required |
 | MCP (Model Context Protocol) | Transitive dependency via Strands | Apache-2.0. No external MCP servers configured in this reference architecture. |
+
+## AI Security Controls
+
+- **Input validation**: Message length limits (10,000 characters) enforced in `tac_server/main.py` for both WebSocket (`build_websocket_payload`) and HTTP (`invoke_agent_http`) invocation paths. Profile ID format validation (alphanumeric, max 100 characters) on dashboard endpoints in `dashboard/app.py`.
+- **Prompt injection mitigation**: System prompts in `agents/support_agent/prompts.py` constrain agent behavior to specific tools and data sources. Twilio ConversationRelay handles speech-to-text — users cannot inject arbitrary text directly into the agent prompt.
+- **Output filtering**: For production deployments, Amazon Bedrock Guardrails must be configured before exposing the agent to real customers. Configure content filters for harmful content, PII detection to prevent data leakage, and prompt attack filters to mitigate injection attempts. This reference architecture does not configure Guardrails by default.
+- **Session isolation**: Each voice call creates a new Amazon Bedrock AgentCore Runtime session with a unique session ID. Session data is ephemeral with a 15-minute idle timeout. No session data persists between calls.
+
+## Third-Party Service Legal Approval
+
+| Service | Type | Approval Status |
+|---------|------|----------------|
+| Claude Haiku (LLM) | Amazon Bedrock marketplace model | Pre-approved via Amazon Bedrock marketplace. No custom fine-tuning or BYOK. |
+| Strands Agents SDK | Open source agent framework | Apache-2.0 license. No legal approval required for open source usage. |
+| Twilio Agent Connect (TAC) SDK | Private beta SDK | Used under Twilio partner agreement. Private beta access required. Legal review completed as part of partner onboarding. |
+| Twilio Conversation Memory | Twilio platform service | Covered by Twilio partner agreement and Twilio Terms of Service. |
+| Twilio Conversation Intelligence | Twilio platform service | Covered by Twilio partner agreement and Twilio Terms of Service. |
+| Twilio Conversation Orchestrator | Twilio platform service | Covered by Twilio partner agreement and Twilio Terms of Service. |
+| MCP (Model Context Protocol) | Transitive dependency via Strands SDK | Apache-2.0 license. No external MCP servers are configured or accessed in this reference architecture. MCP is included as a transitive dependency only. |
+
+## Model Security
+
+- **Access controls**: Amazon Bedrock AgentCore Runtime IAM policies restrict 5 specific invoke actions to project-scoped runtime ARN patterns. See `SECURITY.md` for the complete IAM policy justification.
+- **Monitoring**: Amazon CloudWatch Logs capture all agent invocations with request/response timing metrics. Application-level logging includes session IDs, channel type, and response latency.
+- **Model versioning**: Claude Haiku is accessed via Amazon Bedrock marketplace. Model versioning and updates are managed by AWS through the Bedrock marketplace lifecycle.
 
 ## Data Compliance
 
@@ -23,13 +48,14 @@
 - **No real customer data or third-party datasets**: Amazon DynamoDB tables contain only demo seed data
 - **Customer PII is managed by Twilio**: Conversation transcripts, customer profiles, sentiment analysis, and memory observations are stored by Twilio under their data policies. Users require a Twilio account.
 - **No training data**: This application does not fine-tune or train models. It uses Amazon Bedrock foundation models via API only.
+- **Data classification**: See `SECURITY.md` for formal data classification levels (Public, Internal, Confidential) and handling procedures.
 
 ## Bias and Fairness
 
-- **Demo application**: This is a reference architecture for developer education, not a production deployment
-- **Voice recognition**: Handled by Twilio ConversationRelay (STT/TTS), not by this application. Twilio's speech services handle accent and dialect diversity.
+- **Demo application**: This is a reference architecture for developer education, not a production deployment. Bias and fairness testing is recommended before any production use.
+- **Voice recognition**: Handled by Twilio ConversationRelay (STT/TTS), not by this application. Twilio's speech services handle accent and dialect diversity. See Twilio documentation for their speech recognition accuracy across demographics.
 - **Loyalty tier handling**: The demo seed data includes Platinum, Gold, and Guest loyalty tiers. The agent system prompt does not differentiate service quality based on tier — it provides the same level of service to all callers. Tier information is displayed for demo purposes only.
-- **Refund policy**: Hardcoded threshold ($400) applied uniformly regardless of customer attributes. No LLM involved in refund decisions.
+- **For production**: Conduct bias testing across diverse customer demographics (age, accent, language proficiency). Monitor agent response patterns across different caller segments. Implement fairness metrics and review quarterly.
 
 ## Third-Party Dependencies
 
@@ -38,7 +64,7 @@ See `pyproject.toml` and `uv.lock` for the full dependency list. Key third-party
 | Dependency | Purpose | License |
 |-----------|---------|---------|
 | `strands-agents` | Agent framework | Apache-2.0 |
-| `bedrock-agentcore` | AgentCore Runtime SDK | Apache-2.0 |
+| `bedrock-agentcore` | Bedrock AgentCore Runtime SDK | Apache-2.0 |
 | `boto3` | AWS SDK | Apache-2.0 |
 | `fastapi` / `uvicorn` | HTTP/WebSocket server | MIT |
 | `websockets` | WebSocket client | BSD-3-Clause |

@@ -1,4 +1,4 @@
-# ==== AgentCore + infra projects (CLI-generated, recreated by Makefile) ====
+# ==== Bedrock AgentCore + infra projects (CLI-generated, recreated by Makefile) ====
 infra/*
 !infra/platform/
 
