@@ -41,15 +41,29 @@ logger = logging.getLogger(__name__)
 tools = [lookup_reservation, lookup_available_seats, change_seat]
 
 # ---------------------------------------------------------------------------
-# Strands Agent — Claude Haiku for low-latency voice interactions
+# Strands Agent — Claude Haiku 4.5 for low-latency voice and SMS interactions
 # Reference: https://strandsagents.com/docs/user-guide/concepts/agents/agent-loop/
 # ---------------------------------------------------------------------------
 model = BedrockModel(
-    model_id="us.anthropic.claude-3-haiku-20240307-v1:0",
+    model_id="us.anthropic.claude-haiku-4-5-20251001-v1:0",
     region_name=os.environ.get("AWS_REGION", "us-east-1"),
 )
 
 agent = Agent(model=model, system_prompt=SYSTEM_PROMPT, tools=tools)
+
+
+def _sanitize_prompt(prompt: str) -> str:
+    """Validate and sanitize user prompt input.
+
+    For production, configure Amazon Bedrock Guardrails for content filtering,
+    PII detection, and prompt attack prevention.
+    """
+    if not prompt or not isinstance(prompt, str):
+        raise ValueError("Prompt must be a non-empty string")
+    if len(prompt) > 10000:
+        raise ValueError("Prompt exceeds 10000 character limit")
+    return prompt.strip()
+
 
 # ---------------------------------------------------------------------------
 # BedrockAgentCoreApp
@@ -88,26 +102,27 @@ async def websocket_handler(websocket, context):
             logger.info(f"WS message: type={msg_type}, keys={list(data.keys())}")
 
             if msg_type == "prompt":
-                user_text = data.get("voicePrompt", "") or data.get("text", "")
-                if not user_text:
+                raw_text = data.get("voicePrompt", "") or data.get("text", "")
+                try:
+                    user_text = _sanitize_prompt(raw_text)
+                except ValueError:
                     continue
-                if len(user_text) > 10000:
-                    logger.warning(f"Input too long ({len(user_text)} chars), skipping")
-                    continue
-                logger.info(f"Voice prompt: {user_text[:80]}...")
 
-                # Enrich system prompt with Memora context if available
-                # memoryContext is sent by the TAC server from Memora Recall.
+                # Channel context — explicit from TAC server payload, defaults to voice.
+                # The system prompt includes both Voice and SMS channel rules;
+                # "Current channel" tells the model which rules to follow.
+                channel = data.get("channel", "voice")
+                logger.info(f"[{channel}] prompt received, length={len(user_text)}")
+
+                # Enrich system prompt with channel + Conversation Memory context.
+                # memoryContext is sent by the TAC server from Conversation Memory Recall.
                 # Setting agent.system_prompt (not agent.messages) avoids
                 # polluting conversation history or downstream memory systems.
+                agent.system_prompt = SYSTEM_PROMPT + f"\n\nCurrent channel: {channel}"
                 memory_context = data.get("memoryContext")
                 if memory_context:
-                    agent.system_prompt = SYSTEM_PROMPT + "\n\n" + memory_context
-                    logger.info(
-                        f"System prompt enriched with Memora context ({len(memory_context)} chars)"
-                    )
-                else:
-                    agent.system_prompt = SYSTEM_PROMPT
+                    agent.system_prompt += "\n\n" + memory_context
+                    logger.info(f"Memory context: {len(memory_context)} chars")
 
                 # Stream tokens as they arrive from Bedrock via agent.stream_async()
                 # Reference: https://strandsagents.com/docs/user-guide/concepts/streaming/async-iterators/
@@ -187,7 +202,7 @@ async def websocket_handler(websocket, context):
                 # This will be addressed in the main.py rewrite alongside session
                 # isolation (per-connection agent instances).
                 utterance = data.get("utterance_until_interrupt", "")
-                logger.info(f"Interrupt received: utterance={utterance[:40]}")
+                logger.info(f"Interrupt received: utterance_length={len(utterance)}")
 
             elif msg_type == "end":
                 logger.info("Call ended")
@@ -208,13 +223,27 @@ async def websocket_handler(websocket, context):
 async def handler(payload, context):
     """HTTP entrypoint for SMS/WhatsApp (via TAC) and local testing (agentcore invoke).
 
+    Payload: {"prompt": "...", "channel": "sms"|"voice", "memoryContext": "..."}
+    The TAC server's invoke_agent_http() builds this payload from the ConversationSession.
+
     Reference: https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/using-any-agent-framework.html
     """
-    prompt = payload.get("prompt", "")
-    if not prompt:
-        return {"error": 'No prompt provided. Send JSON: {"prompt": "your message"}'}
+    try:
+        prompt = _sanitize_prompt(payload.get("prompt", ""))
+    except ValueError as e:
+        return {"error": str(e)}
 
-    logger.info(f"Entrypoint: prompt={prompt[:80]}...")
+    # Channel context — explicit from TAC server payload, defaults to sms (HTTP = SMS path).
+    channel = payload.get("channel", "sms")
+
+    # Enrich system prompt with channel + Conversation Memory context (same pattern as @app.websocket).
+    agent.system_prompt = SYSTEM_PROMPT + f"\n\nCurrent channel: {channel}"
+    memory_context = payload.get("memoryContext")
+    if memory_context:
+        agent.system_prompt += "\n\n" + memory_context
+        logger.info(f"Memory context: {len(memory_context)} chars")
+
+    logger.info(f"Entrypoint [{channel}]: prompt received, length={len(prompt)}")
 
     result = await asyncio.to_thread(agent, prompt)
     response_text = str(result) if result else ""

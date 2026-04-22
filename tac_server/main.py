@@ -35,6 +35,7 @@ from typing import TYPE_CHECKING, Any
 
 import websockets
 from dotenv import load_dotenv
+from starlette.responses import JSONResponse
 
 # TAC SDK — uses twilio-innovation/ private beta with full connector support
 from tac import TAC, TACConfig
@@ -83,12 +84,25 @@ AWS_REGION = os.environ.get("AWS_REGION", "us-east-1")
 tac = TAC(config=TACConfig.from_env())
 
 
+def _sanitize_prompt(prompt: str) -> str:
+    """Validate and sanitize user prompt input.
+
+    For production, configure Amazon Bedrock Guardrails for content filtering,
+    PII detection, and prompt attack prevention.
+    """
+    if not prompt or not isinstance(prompt, str):
+        raise ValueError("Prompt must be a non-empty string")
+    if len(prompt) > 10000:
+        raise ValueError("Prompt exceeds 10000 character limit")
+    return prompt.strip()
+
+
 # ═══════════════════════════════════════════════════════════════════════════
 # 1. WebSocket Factory — HOW to connect to Bedrock AgentCore (called once per session)
 # ═══════════════════════════════════════════════════════════════════════════
 # The connector pools connections per session and reuses them across turns.
 # We control the session_id: profile_id provides cross-call continuity — a
-# returning caller identified by Memora reconnects to the same Bedrock AgentCore
+# returning caller identified by Conversation Memory reconnects to the same Bedrock AgentCore
 # microVM with full conversation history (within 15-min idle timeout).
 # Reference: agents/support_agent/main.py for the agent-side WebSocket handler.
 agentcore_client = AgentCoreRuntimeClient(region=AWS_REGION)
@@ -97,7 +111,7 @@ agentcore_client = AgentCoreRuntimeClient(region=AWS_REGION)
 async def create_websocket(context: ConversationSession) -> "WebSocketClientProtocol":
     """Create WebSocket connection to Bedrock AgentCore agent.
 
-    Uses profile_id (stable across calls via Memora identity) for session
+    Uses profile_id (stable across calls via Conversation Memory identity) for session
     continuity. Falls back to conversation_id for new/unidentified callers.
     """
     session_id = context.profile_id or context.conversation_id
@@ -122,9 +136,9 @@ async def create_websocket(context: ConversationSession) -> "WebSocketClientProt
 # 2. Payload Builder — WHAT to send to the agent (called every turn)
 # ═══════════════════════════════════════════════════════════════════════════
 # Wire protocol matches agents/support_agent/main.py expectations:
-#   {"type": "prompt", "voicePrompt": "...", "memoryContext": "..."}
-# The agent enriches its system_prompt with memoryContext (not message history)
-# to avoid polluting downstream memory systems.
+#   {"type": "prompt", "voicePrompt": "...", "channel": "voice"|"sms", "memoryContext": "..."}
+# The agent enriches its system_prompt with channel context and memoryContext
+# (not message history) to avoid polluting downstream memory systems.
 
 
 def build_websocket_payload(
@@ -133,17 +147,17 @@ def build_websocket_payload(
     memory_context: str | None,
 ) -> dict[str, Any]:
     """Build WebSocket message payload for the Bedrock AgentCore agent."""
-    if not user_message or len(user_message) > 10000:
-        raise ValueError("user_message must be a non-empty string under 10000 characters")
+    user_message = _sanitize_prompt(user_message)
     session_id = context.profile_id or context.conversation_id
     logger.info(
-        f"[{context.channel}] Message: session_id={session_id}, message={user_message[:100]}"
+        f"[{context.channel}] Message: session_id={session_id}, message_length={len(user_message)}"
     )
-    logger.info(f"[{context.channel}] Memora context: {len(memory_context or '')} chars")
+    logger.info(f"[{context.channel}] Memory context: {len(memory_context or '')} chars")
 
     payload: dict[str, Any] = {
         "type": "prompt",
         "voicePrompt": user_message,
+        "channel": context.channel,
     }
     if memory_context:
         payload["memoryContext"] = memory_context
@@ -169,21 +183,23 @@ def invoke_agent_http(
 
     Sends structured payload: {prompt, channel, memoryContext} so the agent's
     @app.entrypoint handler can enrich system_prompt with channel rules and
-    Memora context (same pattern as the @app.websocket handler).
+    Conversation Memory context (same pattern as the @app.websocket handler).
     """
-    if not user_message or len(user_message) > 10000:
-        raise ValueError("user_message must be a non-empty string under 10000 characters")
+    user_message = _sanitize_prompt(user_message)
     session_id = context.profile_id or context.conversation_id
     logger.info(
-        f"[{context.channel}] Message: session_id={session_id}, message={user_message[:100]}"
+        f"[{context.channel}] Message: session_id={session_id}, message_length={len(user_message)}"
     )
-    logger.info(f"[{context.channel}] Memora context: {len(memory_context or '')} chars")
+    logger.info(f"[{context.channel}] Memory context: {len(memory_context or '')} chars")
 
-    full_prompt = user_message
+    payload_data: dict[str, Any] = {
+        "prompt": user_message,
+        "channel": context.channel,
+    }
     if memory_context:
-        full_prompt = f"{memory_context}\n\nUser: {user_message}"
+        payload_data["memoryContext"] = memory_context
 
-    payload = json.dumps({"prompt": full_prompt}).encode("utf-8")
+    payload = json.dumps(payload_data).encode("utf-8")
 
     return agentcore_http_client.invoke_agent_runtime(
         agentRuntimeArn=AGENTCORE_RUNTIME_ARN,
@@ -250,6 +266,49 @@ server = TACFastAPIServer(
 # TACFastAPIServer.start() calls _create_app() + uvicorn.run() internally;
 # we do the same but add /health before starting uvicorn.
 app = server._create_app()
+
+
+# ---------------------------------------------------------------------------
+# Webhook Middleware
+# ---------------------------------------------------------------------------
+# Conversation Orchestrator sends statusCallback events as JSON POST
+# to /webhook. This middleware logs request metadata and gracefully handles
+# non-JSON bodies (returns 200 to prevent Twilio 11200 retry storms).
+
+
+@app.middleware("http")
+async def webhook_debug_middleware(request, call_next):
+    if request.url.path == "/webhook" and request.method == "POST":
+        body = await request.body()
+        content_type = request.headers.get("content-type", "not-set")
+        twilio_sig = "present" if request.headers.get("x-twilio-signature") else "absent"
+
+        logger.info(
+            f"[WEBHOOK] Content-Type: {content_type}, "
+            f"Content-Length: {len(body)}, "
+            f"Twilio-Signature: {twilio_sig}"
+        )
+
+        # Graceful fallback: if body is empty or not JSON, return 200 immediately
+        # to prevent Twilio 11200 errors and retry storms.
+        if not body or not body.strip():
+            logger.warning("[WEBHOOK] Empty body received — returning 200 to stop retries")
+            return JSONResponse(content={"status": "ok", "note": "empty body"})
+
+        try:
+            json.loads(body)
+        except (json.JSONDecodeError, ValueError):
+            logger.warning(
+                f"[WEBHOOK] Non-JSON body — returning 200 to stop retries. "
+                f"Content-Type: {content_type}, Body length: {len(body)}"
+            )
+            return JSONResponse(content={"status": "ok", "note": "non-json body"})
+
+        # Valid JSON — pass through to TAC SDK's messaging_webhook handler
+        logger.info("[WEBHOOK] Valid JSON body — passing to TAC handler")
+
+    response = await call_next(request)
+    return response
 
 
 @app.get("/health")
