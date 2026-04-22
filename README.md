@@ -6,15 +6,81 @@
 
 ## Architecture
 
-<!-- Architecture diagram — coming soon -->
+```mermaid
+graph LR
+    classDef twilio fill:#FFF,stroke:#F22F46,stroke-width:2px,color:#121C2D
+    classDef aws fill:#FFF,stroke:#FF9900,stroke-width:2px,color:#121C2D
+    classDef awsSub fill:#FFF,stroke:#FF9900,stroke-width:1.5px,color:#606B85,stroke-dasharray:4 2
+    classDef caller fill:#F5F5F5,stroke:#8891AA,stroke-width:1.5px,color:#121C2D
+
+    Caller((Caller<br/>Voice / SMS)):::caller
+
+    subgraph TwilioRegion[" Twilio "]
+        direction TB
+        CR[ConversationRelay<br/>STT / TTS]:::twilio
+        CO[Conversation Orchestrator]:::twilio
+        CM[Conversation Memory]:::twilio
+        CI[Conversation Intelligence]:::twilio
+    end
+
+    subgraph AWSRegion[" AWS "]
+        direction TB
+
+        subgraph Endpoint["Public Endpoint Domain"]
+            direction LR
+            CFD["Amazon CloudFront<br/>make run-cloudfront"]:::aws
+            R53["Amazon Route 53 + ACM<br/>make run-custom-domain"]:::aws
+            NGR["ngrok + Local TAC Server<br/>make run-ngrok"]:::aws
+        end
+
+        subgraph Server["Amazon ECS on Fargate"]
+            direction LR
+            ALB[Application Load Balancer]:::aws
+            TAC[TAC Server<br/>AWS-TAC Connector]:::aws
+        end
+
+        subgraph AC["Amazon Bedrock AgentCore"]
+            direction LR
+            RT[AgentCore Runtime<br/>support_agent]:::aws
+            ACMEM[Bedrock AgentCore Memory<br/>STM / LTM]:::awsSub
+            GW[Bedrock AgentCore Gateway<br/>MCP Tools]:::awsSub
+        end
+
+        DDB[(Amazon DynamoDB)]:::aws
+    end
+
+    Caller -->|Voice / SMS| CR
+    CR -.->|WSS| CFD
+    CR -.->|WSS| R53
+    CR -.->|WSS| NGR
+    CFD --> ALB
+    R53 --> ALB
+    ALB --> TAC
+    TAC -.->|"WSS presigned"| RT
+    NGR -.->|"WSS presigned"| RT
+    TAC -->|HTTPS| CO
+    TAC -->|HTTPS| CM
+    CO -->|HTTPS| CI
+    RT --> ACMEM
+    RT -.-> GW
+    RT --> DDB
+
+    style TwilioRegion fill:#FEF2F3,stroke:#F22F46,stroke-width:1.5px,color:#F22F46
+    style AWSRegion fill:#FFF8F0,stroke:#FF9900,stroke-width:1.5px,color:#FF9900
+    style Endpoint fill:#FFF5E6,stroke:#FF9900,stroke-width:1px,stroke-dasharray:4 2,color:#FF9900
+    style Server fill:#FFF5E6,stroke:#FF9900,stroke-width:1px,stroke-dasharray:4 2,color:#FF9900
+    style AC fill:#FFF5E6,stroke:#FF9900,stroke-width:1px,stroke-dasharray:4 2,color:#FF9900
+```
+
+**Arrows:** Solid = HTTP/HTTPS | Dotted = WebSocket
 
 Hello World agents are simple. Building low-latency, production-scale, customer-facing agents is hard. Twilio makes building omni-channel conversational agents easy — the AWS-TAC connector SDK provides a unified way to interact with multiple communication channels, protocol handling, STT/TTS choices via ConversationRelay with interrupt handling, and user traits via Conversation Memory. Amazon Bedrock AgentCore is a fully managed agentic platform for building, deploying, and operating agents securely at scale with no infrastructure management needed — enterprise-grade security, dynamic scaling, monitoring, policy guardrails, and gateway tools via Lambda or MCP, with any framework and model.
 
 This repository shows integration patterns for Twilio + AWS: customer memory handling, deploying agents on managed Amazon Bedrock AgentCore, use of the Bedrock AgentCore CLI, local and gateway tool use, CDK stacks for all AWS resources, and documented architectural decisions that developers can reason through in code.
 
-For component details and design decisions, see [docs/architecture.md](docs/architecture.md).
+For detailed call flow and infrastructure diagrams, see [docs/architecture.md](docs/architecture.md).
 
-## Security & Production Readiness
+## ⚠️ Security & Production Readiness
 
 This is a reference architecture demonstrating integration patterns, not production-ready infrastructure or guardrails. Security controls are implemented for the demo environment (IAM least privilege, encryption at rest and in transit, container hardening, input validation, XSS protection). For production deployment guidance including Amazon Bedrock Guardrails, authentication, secrets management, and WAF configuration, see [SECURITY.md](SECURITY.md).
 
