@@ -143,7 +143,7 @@ _ARCH_HTML = """
         <svg x="158" y="228" width="10" height="10" viewBox="0 0 20 20"><path fill="#F22F46" d="M10 0C4.477 0 0 4.477 0 10s4.477 10 10 10 10-4.477 10-10A10 10 0 0010 0zm0 17.333a7.333 7.333 0 110-14.666 7.333 7.333 0 010 14.666zm4.533-9.8a2.067 2.067 0 11-2.066-2.066 2.08 2.08 0 012.066 2.066zm0 4.934a2.067 2.067 0 11-2.066-2.067 2.08 2.08 0 012.066 2.067zm-4.933 0A2.067 2.067 0 117.533 10.4 2.08 2.08 0 019.6 12.467zm0-4.934a2.067 2.067 0 11-2.067-2.066A2.08 2.08 0 019.6 7.533z"/></svg>
         <text x="220" y="250" text-anchor="middle" font-size="9" font-weight="600" fill="#121C2D" font-family="Inter,sans-serif">Conversation</text>
         <text x="220" y="263" text-anchor="middle" font-size="9" font-weight="600" fill="#121C2D" font-family="Inter,sans-serif">Orchestrator</text>
-        <text x="220" y="278" text-anchor="middle" font-size="6.5" fill="#8891AA" font-family="Inter,sans-serif">(Maestro)</text>
+        <text x="220" y="278" text-anchor="middle" font-size="6.5" fill="#8891AA" font-family="Inter,sans-serif">(Orchestrator)</text>
       </g>
 
       <!-- Conversation Memory -->
@@ -152,7 +152,7 @@ _ARCH_HTML = """
         <svg x="308" y="228" width="10" height="10" viewBox="0 0 20 20"><path fill="#F22F46" d="M10 0C4.477 0 0 4.477 0 10s4.477 10 10 10 10-4.477 10-10A10 10 0 0010 0zm0 17.333a7.333 7.333 0 110-14.666 7.333 7.333 0 010 14.666zm4.533-9.8a2.067 2.067 0 11-2.066-2.066 2.08 2.08 0 012.066 2.066zm0 4.934a2.067 2.067 0 11-2.066-2.067 2.08 2.08 0 012.066 2.067zm-4.933 0A2.067 2.067 0 117.533 10.4 2.08 2.08 0 019.6 12.467zm0-4.934a2.067 2.067 0 11-2.067-2.066A2.08 2.08 0 019.6 7.533z"/></svg>
         <text x="370" y="250" text-anchor="middle" font-size="9" font-weight="600" fill="#121C2D" font-family="Inter,sans-serif">Conversation</text>
         <text x="370" y="263" text-anchor="middle" font-size="9" font-weight="600" fill="#121C2D" font-family="Inter,sans-serif">Memory</text>
-        <text x="370" y="278" text-anchor="middle" font-size="6.5" fill="#8891AA" font-family="Inter,sans-serif">(Memora)</text>
+        <text x="370" y="278" text-anchor="middle" font-size="6.5" fill="#8891AA" font-family="Inter,sans-serif">(Memory)</text>
       </g>
 
       <!-- Bedrock AgentCore Memory -->
@@ -1395,6 +1395,10 @@ tr:hover td {{
 <!-- Tab 3: Twilio Products -->
 <div class="tab-content" id="tab-twilio">
 
+    <div style="color:var(--twilio-grey-400); font-size:12px; margin-bottom:8px; padding:0 4px;">
+        All data below is generated and stored by Twilio. Requires a Twilio account.
+    </div>
+
     <!-- Profile Selector -->
     <div class="profile-selector">
         <label>Profile:</label>
@@ -1547,7 +1551,7 @@ function renderReservations(items) {{
 
     items.forEach(r => {{
         const name = (r.first_name || '') + ' ' + (r.last_name || r.passenger_name || '');
-        const route = (r.departure || '') + ' &rarr; ' + (r.arrival || '');
+        const route = (r.departure || '') + ' → ' + (r.arrival || '');
         const status = r.ticket_status || r.status || '';
         const loyalty = r.loyalty_status || '';
 
@@ -1580,7 +1584,7 @@ function renderFlights(items) {{
         '<th>Available Seats</th></tr></thead><tbody>';
 
     items.forEach(f => {{
-        const route = (f.departure || '') + ' &rarr; ' + (f.arrival || '');
+        const route = (f.departure || '') + ' → ' + (f.arrival || '');
         const status = f.flight_status || f.status || '';
         const seats = Array.isArray(f.available_seats) ? f.available_seats.join(', ') : '';
 
@@ -1708,20 +1712,20 @@ function renderMemoryDetail(memory) {{
     const traits = memory.traits?.Contact || {{}};
     let traitsHtml = '';
     for (const [k, v] of Object.entries(traits)) {{
-        traitsHtml += '<div class="trait-row"><span class="trait-key">' + k + '</span><span class="trait-val">' + v + '</span></div>';
+        traitsHtml += '<div class="trait-row"><span class="trait-key">' + escapeHtml(k) + '</span><span class="trait-val">' + escapeHtml(v) + '</span></div>';
     }}
     if (!traitsHtml) traitsHtml = '<div style="color:var(--twilio-grey-400)">No traits available</div>';
 
     let obsHtml = '<ul>';
     memory.observations.forEach(o => {{
-        obsHtml += '<li>' + o.content + '</li>';
+        obsHtml += '<li>' + escapeHtml(o.content) + '</li>';
     }});
     obsHtml += '</ul>';
     if (!memory.observations.length) obsHtml = '<div style="color:var(--twilio-grey-400)">No observations</div>';
 
     let sumHtml = '<ul>';
     memory.summaries.forEach(s => {{
-        sumHtml += '<li>' + s.content + '</li>';
+        sumHtml += '<li>' + escapeHtml(s.content) + '</li>';
     }});
     sumHtml += '</ul>';
     if (!memory.summaries.length) sumHtml = '<div style="color:var(--twilio-grey-400)">No summaries</div>';
@@ -1777,12 +1781,12 @@ function renderOrchestrationDetail(orch) {{
     orch.conversations.forEach((c, i) => {{
         const date = c.created_at ? new Date(c.created_at).toLocaleString() : '';
         const selected = i === 0 ? ' selected' : '';
-        convHtml += '<div class="conv-row' + selected + '" onclick="loadConvMessages(\\'' + c.conversation_id + '\\', this)">' +
+        convHtml += '<div class="conv-row' + selected + '" onclick="loadConvMessages(\\'' + escapeHtml(c.conversation_id) + '\\', this)">' +
             '<div class="conv-meta">' +
-            '<span class="conv-id">' + c.conversation_id + '</span>' +
-            '<span class="status-badge status-' + c.status.toLowerCase() + '">' + c.status + '</span>' +
-            '<span>' + c.channel + '</span>' +
-            '<span>' + c.message_count + ' msgs</span>' +
+            '<span class="conv-id">' + escapeHtml(c.conversation_id) + '</span>' +
+            '<span class="status-badge status-' + escapeHtml(c.status.toLowerCase()) + '">' + escapeHtml(c.status) + '</span>' +
+            '<span>' + escapeHtml(c.channel) + '</span>' +
+            '<span>' + escapeHtml(String(c.message_count)) + ' msgs</span>' +
             '<span style="color:var(--twilio-grey-400)">' + date + '</span>' +
             '</div></div>';
     }});
@@ -1831,7 +1835,7 @@ function renderIntelligenceDetail(intel) {{
 
         // Summary card
         html += '<div class="detail-card"><div class="dc-header">Post-Conversation Summary</div><div class="dc-body">' +
-            (conv.summary || '<span style="color:var(--twilio-grey-400)">No summary available</span>') +
+            (conv.summary ? escapeHtml(conv.summary) : '<span style="color:var(--twilio-grey-400)">No summary available</span>') +
             '</div></div>';
 
         // Distribution card

@@ -7,7 +7,7 @@ Routes:
     GET /                                    → redirect to /dashboard
     GET /dashboard                           → HTML page (Twilio-styled, tabbed)
     GET /api/tables                          → DynamoDB reservations + flights
-    GET /api/active-calls                    → Maestro active conversations
+    GET /api/active-calls                    → Conversation Orchestrator active conversations
     GET /api/config                          → Dashboard configuration
     GET /api/twilio/{profile_id}             → All Twilio product data for a profile
     GET /api/twilio/conversation/{id}/messages → Messages for a specific conversation
@@ -37,7 +37,7 @@ AWS_REGION = os.environ.get("AWS_REGION", "us-east-1")
 PHONE_NUMBER = os.environ.get("TWILIO_TAC_PHONE_NUMBER", "")
 CONVERSATION_CONFIG_ID = os.environ.get("TWILIO_TAC_CONVERSATION_CONFIGURATION_ID", "")
 
-# Twilio API auth for Maestro/Memora calls
+# Twilio API auth for Conversation Orchestrator/Memory calls
 TWILIO_API_KEY = os.environ.get("TWILIO_TAC_API_KEY", "")
 TWILIO_API_TOKEN = os.environ.get("TWILIO_TAC_API_TOKEN", "")
 MEMORY_STORE_ID = os.environ.get("TWILIO_TAC_MEMORY_STORE_ID", "")
@@ -127,7 +127,7 @@ async def get_tables():
 
 @app.get("/dashboard/api/active-calls")
 async def get_active_calls():
-    """List active Maestro conversations with caller profile IDs."""
+    """List active Conversation Orchestrator conversations with caller profile IDs."""
     if not TWILIO_API_KEY or not TWILIO_API_TOKEN:
         return {"calls": [], "count": 0, "error": "Twilio credentials not configured"}
 
@@ -142,7 +142,7 @@ async def get_active_calls():
             response.raise_for_status()
             data = response.json()
 
-            # Filter to only our Maestro config (shared Twilio accounts may have
+            # Filter to only our Orchestrator config (shared Twilio accounts may have
             # active conversations from other projects)
             conversations = data.get("conversations", [])
             if CONVERSATION_CONFIG_ID:
@@ -303,9 +303,9 @@ async def get_agent_logs(minutes: int = 5):
 async def get_twilio_data(profile_id: str):
     """Fetch all Twilio product data for a profile.
 
-    1. Profile traits (Memora)
+    1. Profile traits (Conversation Memory)
     2. Memory recall — observations, summaries
-    3. Conversations list (Maestro) — filtered by profileId + configurationId
+    3. Conversations list (Conversation Orchestrator) — filtered by profileId + configurationId
     4. Participants + messages for the most recent conversation
     5. Conversation Intelligence — operator results for last 2 conversations
     """
@@ -359,11 +359,11 @@ async def get_twilio_data(profile_id: str):
             except Exception as e:
                 logger.warning(f"Failed to recall memory: {e}")
 
-            # 3. Conversations list from Maestro — filtered by profileId, paginated
+            # 3. Conversations list from Conversation Orchestrator — filtered by profileId, paginated
             #    Then client-side filter by configurationId (shared Twilio accounts)
             all_maestro_convs = []
             try:
-                # Single call — no pagination. The Maestro profileId filter
+                # Single call — no pagination. The Orchestrator profileId filter
                 # doesn't reliably filter server-side, and pagination loops
                 # infinitely. pageSize=100 captures all recent conversations
                 # in one request; we filter by configurationId client-side.
@@ -382,7 +382,7 @@ async def get_twilio_data(profile_id: str):
             except Exception as e:
                 logger.warning(f"Failed to list conversations: {e}")
 
-            # Filter to our Maestro config
+            # Filter to our Orchestrator config
             if CONVERSATION_CONFIG_ID:
                 our_convs = [
                     c

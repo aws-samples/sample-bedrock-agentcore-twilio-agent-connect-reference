@@ -1,6 +1,7 @@
 # ==== Bedrock AgentCore + infra projects (CLI-generated, recreated by Makefile) ====
 infra/*
 !infra/platform/
+!infra/README.md
 
 # ==== Working notes (not distributed) ====
 notes/

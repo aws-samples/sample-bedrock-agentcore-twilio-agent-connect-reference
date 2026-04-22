@@ -5,12 +5,12 @@
 # Destroy Twilio Resources
 # =============================================================================
 # Deletes Twilio resources created by setup-twilio-tac.sh:
-#   - Conversation Configuration (Maestro)
+#   - Conversation Configuration (Orchestrator)
 #   - Intelligence Configuration (CI)
-#   - Memory Store (Memora)
+#   - Memory Store
 #   - API Key
 #
-# Deletion order matters: Maestro references CI + Memory Store,
+# Deletion order matters: Orchestrator references CI + Memory Store,
 # so it must be deleted first.
 #
 # After deletion, clears the auto-populated Section 4 vars in .env.
@@ -69,9 +69,9 @@ fi
 # Confirmation prompt
 echo ""
 warn "This will destroy the following Twilio resources:"
-[ -n "$CONV_CONFIG_ID" ]  && echo "         - Conversation Configuration (Maestro): $CONV_CONFIG_ID"
+[ -n "$CONV_CONFIG_ID" ]  && echo "         - Conversation Configuration (Orchestrator): $CONV_CONFIG_ID"
 [ -n "$CI_CONFIG_ID" ]    && echo "         - Intelligence Configuration (CI):      $CI_CONFIG_ID"
-[ -n "$MEMORY_STORE_ID" ] && echo "         - Memory Store (Memora):                $MEMORY_STORE_ID"
+[ -n "$MEMORY_STORE_ID" ] && echo "         - Memory Store:                         $MEMORY_STORE_ID"
 [ -n "$API_KEY_SID" ]     && echo "         - API Key:                              $API_KEY_SID"
 echo ""
 printf "Continue? [y/N]: "
@@ -113,11 +113,11 @@ delete_resource() {
 }
 
 # ---------------------------------------------------------------------------
-# Step 1: Delete Conversation Configuration (Maestro)
+# Step 1: Delete Conversation Configuration (Orchestrator)
 # Must be deleted first — it references CI config and Memory Store.
 # ---------------------------------------------------------------------------
 if [ -n "$CONV_CONFIG_ID" ]; then
-    step "1/4 — Deleting Conversation Configuration (Maestro): $CONV_CONFIG_ID"
+    step "1/4 — Deleting Conversation Configuration (Orchestrator): $CONV_CONFIG_ID"
     delete_resource "Conversation Configuration" \
         "https://conversations.twilio.com/v2/ControlPlane/Configurations/$CONV_CONFIG_ID" \
         "TWILIO_TAC_CONVERSATION_CONFIGURATION_ID"
@@ -138,10 +138,10 @@ else
 fi
 
 # ---------------------------------------------------------------------------
-# Step 3: Delete Memory Store (Memora)
+# Step 3: Delete Memory Store
 # ---------------------------------------------------------------------------
 if [ -n "$MEMORY_STORE_ID" ]; then
-    step "3/4 — Deleting Memory Store (Memora): $MEMORY_STORE_ID"
+    step "3/4 — Deleting Memory Store: $MEMORY_STORE_ID"
     delete_resource "Memory Store" \
         "https://memory.twilio.com/v1/ControlPlane/Stores/$MEMORY_STORE_ID" \
         "TWILIO_TAC_MEMORY_STORE_ID"

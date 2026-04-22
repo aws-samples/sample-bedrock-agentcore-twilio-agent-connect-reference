@@ -36,7 +36,7 @@ FLIGHTS_TABLE = f"{PROJECT}Flights"
 # All 3 passengers are on the DELAYED OWL-101 (SFO → JFK, May 15).
 # OWL-202 is the same route the following week (May 22) — rebooking option.
 #
-# Jane Smith (platinum) — test client caller, Memora match
+# Jane Smith (platinum) — test client caller, Conversation Memory match
 # Alice Williams (gold) — eligible for changes
 # Bob Johnson (guest) — limited options
 # ---------------------------------------------------------------------------

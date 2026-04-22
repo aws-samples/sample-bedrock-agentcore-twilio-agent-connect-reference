@@ -50,7 +50,7 @@ endef
 setup-environment: ## Validate prereqs, install deps, check creds
 	@bash scripts/setup.sh
 
-setup-twilio: ## Create Twilio resources (Memory + CI + Maestro)
+setup-twilio: ## Create Twilio resources (Memory + CI + Orchestrator)
 	@bash scripts/setup-twilio-tac.sh
 
 setup-aws: ## Deploy Bedrock AgentCore agents + DynamoDB + seed data
@@ -472,7 +472,7 @@ destroy-aws: ## Tear down ALL AWS resources
 	@echo "[INFO] All AWS resources destroyed."
 	@echo "[INFO] To remove local Bedrock AgentCore state: rm -rf infra/$(PROJECT_NAME)/"
 
-destroy-twilio: ## Tear down Twilio resources (Memory, CI, Maestro)
+destroy-twilio: ## Tear down Twilio resources (Memory, CI, Orchestrator)
 	@bash scripts/destroy-twilio.sh
 
 # =============================================================================
@@ -485,7 +485,7 @@ help: ## Show all targets with workflow guidance
 	@printf "\n"
 	@printf "  Setup (run once):\n"
 	@printf "    \033[36m%-28s\033[0m %s\n" "setup-environment"       "Validate prereqs, install deps, check creds"
-	@printf "    \033[36m%-28s\033[0m %s\n" "setup-twilio"            "Create Twilio resources (Memory + CI + Maestro)"
+	@printf "    \033[36m%-28s\033[0m %s\n" "setup-twilio"            "Create Twilio resources (Memory + CI + Orchestrator)"
 	@printf "    \033[36m%-28s\033[0m %s\n" "setup-aws"               "Deploy Bedrock AgentCore agents + DynamoDB + seed data"
 	@printf "\n"
 	@printf "  Run (choose one or both):\n"
@@ -497,7 +497,7 @@ help: ## Show all targets with workflow guidance
 	@printf "    \033[36m%-28s\033[0m %s\n" "destroy-cloudfront"      "Remove ServerCloudFront stack"
 	@printf "    \033[36m%-28s\033[0m %s\n" "destroy-custom-domain"   "Remove ServerCustomDomain stack"
 	@printf "    \033[36m%-28s\033[0m %s\n" "destroy-aws"             "Tear down ALL AWS resources"
-	@printf "    \033[36m%-28s\033[0m %s\n" "destroy-twilio"          "Tear down Twilio resources (Memory, CI, Maestro)"
+	@printf "    \033[36m%-28s\033[0m %s\n" "destroy-twilio"          "Tear down Twilio resources (Memory, CI, Orchestrator)"
 	@printf "    \033[36m%-28s\033[0m %s\n" "help"                    "Show this help"
 	@printf "\n"
 	@printf "  Quick Start:\n"

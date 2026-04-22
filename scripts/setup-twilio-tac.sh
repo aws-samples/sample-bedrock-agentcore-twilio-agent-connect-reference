@@ -2,16 +2,16 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: MIT-0
 # =============================================================================
-# Twilio TAC Resource Setup — API Key, Memory, Intelligence, Maestro
+# Twilio TAC Resource Setup — API Key, Memory, Intelligence, Orchestrator
 # =============================================================================
-# Creates all Twilio Sierra resources via API:
-#   1. Twilio API Key (for Memora runtime auth — TAC SDK needs SK... key)
-#   2. Memory Store (Memora)
+# Creates all Twilio resources via API:
+#   1. Twilio API Key (for Conversation Memory runtime auth — TAC SDK needs SK... key)
+#   2. Memory Store
 #   3. Intelligence Configuration (CI — sentiment + summary)
-#   4. Conversation Configuration (Maestro — links Memory + CI)
+#   4. Conversation Configuration (Orchestrator — links Memory + CI)
 #
 # Profile creation is skipped — profiles are auto-created on first call
-# when Memora identifies the caller by phone number.
+# when Conversation Memory identifies the caller by phone number.
 #
 # On success, auto-updates .env with:
 #   TWILIO_TAC_API_KEY, TWILIO_TAC_API_TOKEN
@@ -103,7 +103,7 @@ update_env() {
 #
 # Reference: https://www.twilio.com/docs/iam/api-keys
 # ---------------------------------------------------------------------------
-step "1/5 — Creating Twilio API Key for Memora runtime..."
+step "1/5 — Creating Twilio API Key for Conversation Memory runtime..."
 
 API_KEY_RESPONSE=$(curl -s -w "\n%{http_code}" -X POST \
     "https://api.twilio.com/2010-04-01/Accounts/${TWILIO_TAC_ACCOUNT_SID}/Keys.json" \
@@ -124,9 +124,9 @@ else
 fi
 
 # ---------------------------------------------------------------------------
-# Step 2: Create Memory Store (Memora)
+# Step 2: Create Memory Store
 # ---------------------------------------------------------------------------
-step "2/5 — Creating Memory Store (Memora)..."
+step "2/5 — Creating Memory Store..."
 
 MEMORY_STORE_RESPONSE=$(curl -s -w "\n%{http_code}" -X POST \
     "https://memory.twilio.com/v1/ControlPlane/Stores" \
@@ -169,9 +169,9 @@ fi
 # ---------------------------------------------------------------------------
 # Step 3: Profile creation (skipped)
 #
-# Profiles are auto-created on first call when Memora identifies the caller
-# by phone number via Maestro. No manual profile creation needed.
-# On the second call from the same number, Memora recalls the profile.
+# Profiles are auto-created on first call when Conversation Memory identifies the caller
+# by phone number via Conversation Orchestrator. No manual profile creation needed.
+# On the second call from the same number, Conversation Memory recalls the profile.
 # ---------------------------------------------------------------------------
 step "3/5 — Profile creation skipped (auto-created on first call)."
 
@@ -232,11 +232,11 @@ else
 fi
 
 # ---------------------------------------------------------------------------
-# Step 5: Create Conversation Configuration (Maestro)
+# Step 5: Create Conversation Configuration (Orchestrator)
 # Links Memory Store and Intelligence Configuration.
 # Capture rules bind voice + SMS to the Twilio phone number.
 # ---------------------------------------------------------------------------
-step "5/5 — Creating Conversation Configuration (Maestro)..."
+step "5/5 — Creating Conversation Configuration (Orchestrator)..."
 
 CONV_CONFIG_RESPONSE=$(curl -s -w "\n%{http_code}" -X POST \
     "https://conversations.twilio.com/v2/ControlPlane/Configurations" \

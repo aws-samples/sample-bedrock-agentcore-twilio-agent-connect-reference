@@ -1,7 +1,7 @@
 [project]
 name = "twilio-tac-agentcore-reference"
 version = "0.1.0"
-description = "Reference architecture integrating Twilio Sierra (TAC, Maestro, Memora, CI, Insights) with Amazon Bedrock AgentCore — SkyOwl Airlines demo"
+description = "Reference architecture — Twilio Agent Connect (TAC) + Amazon Bedrock AgentCore (SkyOwl Airlines demo) using AWS-TAC connectors"
 requires-python = ">=3.10"
 readme = "README.md"
 license = {text = "MIT-0"}
@@ -52,3 +52,6 @@ select = ["E", "W", "F", "I"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 asyncio_mode = "auto"
+
+[dependency-groups]
+dev = []
