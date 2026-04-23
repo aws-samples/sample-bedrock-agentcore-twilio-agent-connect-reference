@@ -40,9 +40,22 @@ CONVERSATION_CONFIG_ID = os.environ.get("TWILIO_CONVERSATION_CONFIGURATION_ID", 
 # Twilio API auth for Conversation Orchestrator/Memory calls
 TWILIO_API_KEY = os.environ.get("TWILIO_API_KEY", "")
 TWILIO_API_TOKEN = os.environ.get("TWILIO_API_SECRET", "")
-# TODO: Derive MEMORY_STORE_ID from Conversation Configuration via new TAC SDK v0.0.3
-# (TAC auto-fetches memory_store_id from the config). For now, passed explicitly via env.
-MEMORY_STORE_ID = os.environ.get("MEMORY_STORE_ID", "")
+# Derive memory_store_id from Conversation Configuration (same approach as TAC SDK v0.0.3)
+MEMORY_STORE_ID = ""
+if CONVERSATION_CONFIG_ID and TWILIO_API_KEY and TWILIO_API_TOKEN:
+    try:
+        _resp = httpx.get(
+            f"{MAESTRO_BASE}/ControlPlane/Configurations/{CONVERSATION_CONFIG_ID}",
+            auth=TWILIO_AUTH,
+            timeout=10.0,
+        )
+        if _resp.status_code == 200:
+            MEMORY_STORE_ID = _resp.json().get("memoryStoreId", "")
+            logger.info(f"Memory Store ID: {MEMORY_STORE_ID} (derived from Conversation Configuration)")
+        else:
+            logger.warning(f"Could not derive Memory Store ID (HTTP {_resp.status_code})")
+    except Exception as e:
+        logger.warning(f"Could not derive Memory Store ID: {e}")
 
 RESERVATIONS_TABLE = f"{PROJECT_NAME}Reservations"
 FLIGHTS_TABLE = f"{PROJECT_NAME}Flights"

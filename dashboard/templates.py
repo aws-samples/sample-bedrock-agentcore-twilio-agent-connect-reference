@@ -381,6 +381,12 @@ def get_dashboard_html(config: dict) -> str:
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
+@font-face {{
+    font-family: 'Twilio Sans Display';
+    font-weight: 800;
+    font-style: normal;
+    src: url('https://assets.swoogo.com/custom-font/7071.ttf') format('truetype');
+}}
 :root {{
     --twilio-red: #F22F46;
     --twilio-red-dark: #D91C34;
@@ -430,6 +436,7 @@ body {{
     position: absolute;
     left: 50%;
     transform: translateX(-50%);
+    font-family: 'Twilio Sans Display', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
     font-size: 20px;
     font-weight: 800;
     letter-spacing: 2px;
@@ -1347,6 +1354,7 @@ tr:hover td {{
             <!-- Server Logs -->
             <div id="aws-detail-server">
                 <div class="aws-detail-title">ECS &mdash; TAC Server</div>
+                <div style="font-size:11px;color:#F2A93B;margin-bottom:8px;font-style:italic">Note: If running locally via ngrok, ECS logs will not exist.</div>
                 <div class="log-toolbar">
                     <div>
                         <label style="font-size:12px;color:var(--twilio-grey-600)">Time window:</label>
@@ -1369,6 +1377,7 @@ tr:hover td {{
             <!-- Agent Logs -->
             <div id="aws-detail-agent" style="display:none;">
                 <div class="aws-detail-title">Bedrock AgentCore &mdash; Support Agent</div>
+                <div style="font-size:11px;color:#F2A93B;margin-bottom:8px;font-style:italic">Note: Can also manage state and check logs locally via <code style="background:#2A2D3E;padding:1px 4px;border-radius:3px">agentcore --help</code> inside <code style="background:#2A2D3E;padding:1px 4px;border-radius:3px">./infra/{{project_name}}/</code></div>
                 <div class="log-toolbar">
                     <div>
                         <label style="font-size:12px;color:var(--twilio-grey-600)">Time window:</label>
