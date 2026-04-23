@@ -98,7 +98,7 @@ This is a reference architecture demonstrating integration patterns, not product
 
 - [AWS account](https://aws.amazon.com/) with [AWS CLI](https://docs.aws.amazon.com/cli/latest/userguide/install-cliv2.html) installed
 - [Twilio account](https://www.twilio.com/try-twilio) with a phone number for voice calls (and optionally SMS)
-- Twilio [AWS-TAC connector SDK](https://github.com/twilio/aws-twilio-agent-connect-python)
+- Twilio [AWS-TAC connector SDK](https://github.com/twilio/aws-twilio-agent-connect-python) (private beta — requires access to twilio-innovation GitHub org)
 - [Bedrock AgentCore CLI](https://github.com/aws/agentcore-cli) (>= 0.6.0)
 - [Docker](https://docker.com) or [Finch](https://github.com/runfinch/finch) (for CloudFront and custom domain flows)
 - [UV](https://docs.astral.sh/uv/) + Python >= 3.10
@@ -146,6 +146,15 @@ OWL-202 (SFO → JFK, on time) is the same route the following week — availabl
 3. "Change my seat to 14B" — updates the reservation
 4. "What's the status of flight OWL-101?" — returns delayed flight status
 
+### Cross-Channel Demo (SMS → Voice)
+
+1. **SMS**: "Hi, can you check my reservation? Smith, ABC123"
+2. **SMS**: "What seats are available? I'd like a window." — agent lists options
+3. **SMS**: "Let me call you to decide."
+4. **Voice**: Call the same number — agent recalls SMS context via Conversation Memory
+5. **Voice**: "I was texting about changing my seat" — agent picks up where SMS left off
+6. **Voice**: "Put me in 22A" — agent changes seat
+
 See [dashboard/README.md](dashboard/README.md) for the demo dashboard.
 
 ## Project Structure
@@ -153,7 +162,7 @@ See [dashboard/README.md](dashboard/README.md) for the demo dashboard.
 ```
 agents/
   support_agent/            Customer service agent (Strands + Claude Haiku)
-tac_server/                 TAC server — AWS-TAC connector + voice/SMS channels
+tac_server/                 TAC server — dual-runtime (WebSocket + HTTP), channel-aware
 dashboard/                  Demo dashboard (DynamoDB viewer, CloudWatch logs, Twilio data)
 infra/
   platform/                 CDK stacks (Data, ServerCloudFront, ServerCustomDomain)
@@ -172,8 +181,8 @@ LICENSE                     MIT-0
 - [Amazon Bedrock AgentCore Developer Guide](https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/)
 - [Bedrock AgentCore CLI](https://github.com/aws/agentcore-cli)
 - [Strands Agents SDK](https://github.com/strands-agents/sdk-python)
-- [Twilio Agent Connect SDK](https://github.com/twilio/twilio-agent-connect-python)
-- [Twilio AWS-TAC Connector SDK](https://github.com/twilio/aws-twilio-agent-connect-python)
+- [Twilio Agent Connect SDK](https://github.com/twilio/twilio-agent-connect-python) (private beta)
+- [Twilio AWS-TAC Connector SDK](https://github.com/twilio/aws-twilio-agent-connect-python) (private beta)
 - [Twilio ConversationRelay](https://www.twilio.com/docs/voice/twiml/connect/conversationrelay)
 - [SECURITY.md](SECURITY.md) | [COMPLIANCE.md](COMPLIANCE.md) | [docs/architecture.md](docs/architecture.md)
 

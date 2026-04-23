@@ -22,10 +22,9 @@ twilio-tac-agentcore-reference/
 │       ├── local_tools.py         DynamoDB tools (lookup_reservation, change_seat, etc.)
 │       └── pyproject.toml         Agent dependencies (strands-agents, boto3)
 │
-├── tac_server/                    TAC server (AWS TAC connector)
-│   ├── main.py                    Server entrypoint
+├── tac_server/                    TAC server (dual-runtime: WebSocket + HTTP)
+│   ├── main.py                    Server entrypoint (5 sections, ~210 lines)
 │   ├── cr_config.py               ConversationRelay configuration
-│   ├── _version_patch.py          TAC SDK version compatibility patch
 │   └── Dockerfile                 Multi-stage build (wheels approach for private TAC SDK)
 │
 ├── dashboard/                     Demo dashboard (FastAPI)
@@ -84,6 +83,8 @@ Three ways to run. Can run any or all simultaneously (separate infrastructure, n
 
 `TWILIO_VOICE_PUBLIC_DOMAIN` is auto-populated by each `make run-*` command with the correct domain (ngrok URL, CloudFront domain, or custom domain). Do not set manually.
 
+All `make run-*` commands auto-configure Twilio webhooks (voice, SMS, CI) with the deployed domain. No manual Twilio Console steps needed.
+
 ## Make Targets
 
 ### Setup (run once)
@@ -95,9 +96,9 @@ make setup-aws           → deploys Bedrock AgentCore agents + DynamoDB + seeds
 
 ### Run (choose one or both)
 ```
-make run-ngrok           → TAC server + dashboard locally + ngrok tunnel
-make run-cloudfront      → ECS + ALB + CloudFront (no custom domain needed)
-make run-custom-domain   → ECS + ALB + Route 53 + ACM (requires .env Section 4)
+make run-ngrok           → TAC server + dashboard locally + ngrok tunnel + auto-configure webhooks
+make run-cloudfront      → ECS + ALB + CloudFront + auto-configure webhooks
+make run-custom-domain   → ECS + ALB + Route 53 + ACM + auto-configure webhooks
 ```
 
 ### Destroy
@@ -115,7 +116,7 @@ Single `.env` at project root. Layout follows make sequence:
 | Section | Contents | Set By |
 |---------|----------|--------|
 | 1: Required | PROJECT_NAME, AWS_REGION, LOG_LEVEL, Twilio creds, Bedrock AgentCore memory config | Developer (manual) |
-| 2: Twilio TAC [auto] | API Key/Token, Orchestrator ID, Memory Store ID, CI ID, voice domain, SDK defaults | `make setup-twilio` + `make run-*` |
+| 2: Twilio Resources [auto] | API Key/Secret, Configuration ID, voice domain, CI config, memory traits | `make setup-twilio` + `make run-*` |
 | 3: AWS Setup [auto] | Runtime ARNs, Role ARNs, Memory ID | `make setup-aws` |
 | 4: Custom Domain (optional) | HOSTED_ZONE_ID, HOSTED_ZONE_NAME, CUSTOM_DOMAIN_SUBDOMAIN | Developer (only for `make run-custom-domain`) |
 
@@ -142,10 +143,18 @@ ServerCloudFront and ServerCustomDomain are independent, self-contained stacks. 
 
 ## Twilio Resources (created by `make setup-twilio`)
 
-1. **API Key** (SK...) — TAC SDK auth for Conversation Memory runtime calls.
-2. **Conversation Memory** — customer memory store. Polls until ACTIVE.
-3. **Conversation Intelligence** — real-time sentiment + post-conversation summaries.
-4. **Conversation Orchestrator** — links Memory + Intelligence. Voice + SMS capture rules.
+1. **API Key** (SK...) — TAC SDK runtime auth. Display name: `{PROJECT}-api-key`.
+2. **Memory Store** — Conversation Memory. Async creation (polls statusUrl). Display name: `{PROJECT}-memory`.
+3. **Intelligence Configuration** — Real-time sentiment + post-conversation summaries. Display name: `{PROJECT}-intelligence`.
+4. **Conversation Configuration** — Links Memory + Intelligence. Voice, SMS, RCS capture rules. Async creation. Display name: `{PROJECT}-orchestration`.
+
+Idempotent: skips creation if resource ID already in `.env`. Resumable: writes `.env` after each step.
+Retry-with-suffix: if name is taken (ghost reservation after deletion), retries with `-2`, `-3`, etc.
+
+`make run-*` auto-configures:
+- Maestro `statusCallbacks` → `https://<domain>/webhook`
+- CI webhook → `https://<domain>/ci-webhook`
+- Voice webhook → `https://<domain>/twiml` (on the phone number directly)
 
 Profiles are auto-created on first call when Conversation Memory identifies the caller by phone number.
 
@@ -168,6 +177,8 @@ Deployed as a separate ECS service behind the same ALB, routed via `/dashboard*`
 ## Code Rules
 
 - **SDK Fidelity**: Use TAC SDK and Bedrock AgentCore SDK classes directly. No custom wrappers.
+- **Lean code**: TAC server is ~210 lines. Minimal comments, concise logging, SDK-idiomatic patterns.
+- **Channel-aware**: Agent prompt includes voice and SMS rules. Channel context passed in payload.
 - **Flat code**: Prefer readability over DRY. Duplication OK for self-contained modules.
 - **No secrets in git**: `.env` is gitignored. `.env.example` has empty credential fields.
 - **Port convention**: 8000 (TAC server), 8899 (dashboard).
@@ -183,6 +194,10 @@ Deployed as a separate ECS service behind the same ALB, routed via `/dashboard*`
 | Single `.env` | One source of truth. `make run-*` auto-populates domain. |
 | `TWILIO_*` prefix only | TAC SDK reads `TWILIO_*`. No duplicate variables. |
 | ECR repo via Makefile (not CDK) | Avoids chicken-and-egg: images must exist before ECS service starts. |
+| Dual-runtime pattern | Voice via WebSocket (~50ms), SMS via HTTP. Connector handles routing internally. |
+| Channel-aware agent | Structured payload `{prompt, channel, memoryContext}`. Agent applies voice/SMS rules from system prompt. |
+| Profile-based session continuity | `profile_id or conversation_id` for AgentCore session ID. Returning callers reconnect to same microVM. |
+| Zero manual Twilio Console steps | `make run-*` auto-configures voice webhook, SMS statusCallbacks, and CI webhook with deployed domain. |
 
 ## Reference Documentation
 
