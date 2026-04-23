@@ -8,16 +8,12 @@ license = {text = "MIT-0"}
 dependencies = [
     "strands-agents",
     "bedrock-agentcore>=1.6.0",
-    "boto3",
+    "boto3>=1.42.0",
     "fastapi",
     "uvicorn[standard]",
-    "websockets",
+    "websockets>=13.0,<14",
     "python-dotenv",
-    "httpx",
-    "requests",
     "tac-aws[agentcore,server]",
-    # twilio-agent-connect[server] is now pulled transitively by tac-aws.
-    # tac-aws pins a specific TAC commit; see [tool.uv.sources] for git sources.
 ]
 
 [project.optional-dependencies]
@@ -39,8 +35,9 @@ allow-direct-references = true
 packages = ["agents", "tac_server"]
 
 [tool.uv.sources]
-tac-aws = { git = "https://github.com/twilio-innovation/aws-twilio-agent-connect-python.git" }
-twilio-agent-connect = { git = "https://github.com/twilio-innovation/twilio-agent-connect-python.git" }
+# Private beta: requires git access to twilio-innovation org.
+# tac-aws transitively pulls twilio-agent-connect from the same org.
+tac-aws = { git = "https://github.com/twilio-innovation/aws-twilio-agent-connect-python.git", rev = "1e228194caa528fc1d97fb4e4140a7a2b7aa07da" }
 
 [tool.ruff]
 line-length = 100
@@ -52,6 +49,3 @@ select = ["E", "W", "F", "I"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 asyncio_mode = "auto"
-
-[dependency-groups]
-dev = []

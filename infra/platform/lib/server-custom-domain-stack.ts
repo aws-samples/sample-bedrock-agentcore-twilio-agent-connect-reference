@@ -164,7 +164,7 @@ export class ServerCustomDomainStack extends Stack {
           environment: {
             ...tacServerEnv,
             AWS_REGION: this.region,
-            TWILIO_TAC_VOICE_PUBLIC_DOMAIN: domainName,
+            TWILIO_VOICE_PUBLIC_DOMAIN: domainName,
           },
           logDriver: ecs.LogDrivers.awsLogs({
             logGroup: tacServerLogGroup,

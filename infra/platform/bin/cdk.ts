@@ -46,11 +46,13 @@ const env: cdk.Environment = {
 // Collect container environment variables
 // ---------------------------------------------------------------------------
 
-// TAC server env: all TWILIO_* + runtime ARNs + memory ID
+// TAC server env: all TWILIO_* + CI + Memory + runtime ARNs + memory ID
 const tacServerEnv: Record<string, string> = {};
 for (const [key, value] of Object.entries(envConfig)) {
   if (
     key.startsWith("TWILIO_") ||
+    key.startsWith("CONVERSATION_INTELLIGENCE_") ||
+    key.startsWith("MEMORY_PROFILE_") ||
     key === "SUPPORT_AGENT_RUNTIME_ARN" ||
     key === "AGENTCORE_MEMORY_ID"
   ) {
@@ -61,11 +63,11 @@ for (const [key, value] of Object.entries(envConfig)) {
 // Dashboard env: filtered subset (no auth token, no account SID)
 const dashboardKeys = [
   "PROJECT_NAME",
-  "TWILIO_TAC_PHONE_NUMBER",
-  "TWILIO_TAC_CONVERSATION_CONFIGURATION_ID",
-  "TWILIO_TAC_API_KEY",
-  "TWILIO_TAC_API_TOKEN",
-  "TWILIO_TAC_MEMORY_STORE_ID",
+  "TWILIO_PHONE_NUMBER",
+  "TWILIO_CONVERSATION_CONFIGURATION_ID",
+  "TWILIO_API_KEY",
+  "TWILIO_API_SECRET",
+  "MEMORY_STORE_ID",
   "SUPPORT_AGENT_RUNTIME_ARN",
   "LOG_LEVEL",
 ];

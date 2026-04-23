@@ -171,7 +171,7 @@ export class ServerCloudFrontStack extends Stack {
     // TAC Server — ECS Fargate service
     //
     // The task definition uses distribution.distributionDomainName
-    // for TWILIO_TAC_VOICE_PUBLIC_DOMAIN. CloudFormation resolves this
+    // for TWILIO_VOICE_PUBLIC_DOMAIN. CloudFormation resolves this
     // at deploy time — no two-pass deploy needed.
     // -----------------------------------------------------------------
 
@@ -219,7 +219,7 @@ export class ServerCloudFrontStack extends Stack {
       environment: {
         ...tacServerEnv,
         AWS_REGION: this.region,
-        TWILIO_TAC_VOICE_PUBLIC_DOMAIN:
+        TWILIO_VOICE_PUBLIC_DOMAIN:
           distribution.distributionDomainName,
       },
       logging: ecs.LogDrivers.awsLogs({

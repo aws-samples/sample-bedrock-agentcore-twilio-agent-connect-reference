@@ -82,7 +82,7 @@ Three ways to run. Can run any or all simultaneously (separate infrastructure, n
 | CloudFront | ECS Fargate | Deployed Bedrock AgentCore Runtime | ECS + ALB + CloudFront | `make run-cloudfront` |
 | Custom Domain | ECS Fargate | Deployed Bedrock AgentCore Runtime | ECS + ALB + Route 53 + ACM | `make run-custom-domain` |
 
-`TWILIO_TAC_VOICE_PUBLIC_DOMAIN` is auto-populated by each `make run-*` command with the correct domain (ngrok URL, CloudFront domain, or custom domain). Do not set manually.
+`TWILIO_VOICE_PUBLIC_DOMAIN` is auto-populated by each `make run-*` command with the correct domain (ngrok URL, CloudFront domain, or custom domain). Do not set manually.
 
 ## Make Targets
 
@@ -119,7 +119,7 @@ Single `.env` at project root. Layout follows make sequence:
 | 3: AWS Setup [auto] | Runtime ARNs, Role ARNs, Memory ID | `make setup-aws` |
 | 4: Custom Domain (optional) | HOSTED_ZONE_ID, HOSTED_ZONE_NAME, CUSTOM_DOMAIN_SUBDOMAIN | Developer (only for `make run-custom-domain`) |
 
-Convention: `TWILIO_TAC_*` prefix for all Twilio variables. TAC SDK reads via `TACConfig.from_env()`.
+Convention: `TWILIO_*` prefix for all Twilio variables. TAC SDK reads via `TACConfig.from_env()`.
 
 ## CDK Stacks
 
@@ -181,7 +181,7 @@ Deployed as a separate ECS service behind the same ALB, routed via `/dashboard*`
 | CloudFront as default production path | No custom domain required. Auto-generated `*.cloudfront.net` with TLS. Simplest setup for workshops. |
 | Agent code at `agents/` root, not inside agentcore project | Cleaner git. Bedrock AgentCore CLI files gitignored. |
 | Single `.env` | One source of truth. `make run-*` auto-populates domain. |
-| `TWILIO_TAC_*` prefix only | TAC SDK reads `TWILIO_TAC_*`. No duplicate variables. |
+| `TWILIO_*` prefix only | TAC SDK reads `TWILIO_*`. No duplicate variables. |
 | ECR repo via Makefile (not CDK) | Avoids chicken-and-egg: images must exist before ECS service starts. |
 
 ## Reference Documentation

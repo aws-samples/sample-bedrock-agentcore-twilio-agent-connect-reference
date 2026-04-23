@@ -34,13 +34,15 @@ logger = logging.getLogger(__name__)
 
 PROJECT_NAME = os.environ.get("PROJECT_NAME", "SkyOwlSierra")
 AWS_REGION = os.environ.get("AWS_REGION", "us-east-1")
-PHONE_NUMBER = os.environ.get("TWILIO_TAC_PHONE_NUMBER", "")
-CONVERSATION_CONFIG_ID = os.environ.get("TWILIO_TAC_CONVERSATION_CONFIGURATION_ID", "")
+PHONE_NUMBER = os.environ.get("TWILIO_PHONE_NUMBER", "")
+CONVERSATION_CONFIG_ID = os.environ.get("TWILIO_CONVERSATION_CONFIGURATION_ID", "")
 
 # Twilio API auth for Conversation Orchestrator/Memory calls
-TWILIO_API_KEY = os.environ.get("TWILIO_TAC_API_KEY", "")
-TWILIO_API_TOKEN = os.environ.get("TWILIO_TAC_API_TOKEN", "")
-MEMORY_STORE_ID = os.environ.get("TWILIO_TAC_MEMORY_STORE_ID", "")
+TWILIO_API_KEY = os.environ.get("TWILIO_API_KEY", "")
+TWILIO_API_TOKEN = os.environ.get("TWILIO_API_SECRET", "")
+# TODO: Derive MEMORY_STORE_ID from Conversation Configuration via new TAC SDK v0.0.3
+# (TAC auto-fetches memory_store_id from the config). For now, passed explicitly via env.
+MEMORY_STORE_ID = os.environ.get("MEMORY_STORE_ID", "")
 
 RESERVATIONS_TABLE = f"{PROJECT_NAME}Reservations"
 FLIGHTS_TABLE = f"{PROJECT_NAME}Flights"
