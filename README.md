@@ -121,10 +121,12 @@ make run-cloudfront                # Requires Docker/Finch. Generates CloudFront
 make run-custom-domain             # Requires Route 53 hosted zone. Registers custom domain with certs
 
 # Cleanup
-make destroy-cloudfront            # Remove CloudFront stack
-make destroy-custom-domain         # Remove Custom Domain stack
-make destroy-aws                   # Tear down ALL AWS resources (Bedrock AgentCore + DynamoDB)
-make destroy-twilio                # Tear down Twilio resources (Memory, CI, Orchestrator)
+make destroy-aws                   # Tear down ALL AWS resources
+make destroy-twilio                # Tear down Twilio resources
+
+# Additional utilities
+make destroy-cloudfront            # Remove only the CloudFront stack
+make destroy-custom-domain         # Remove only the Custom Domain stack
 ```
 
 ## Demo Scenarios
@@ -155,7 +157,11 @@ OWL-202 (SFO → JFK, on time) is the same route the following week — availabl
 5. **Voice**: "I was texting about changing my seat" — agent picks up where SMS left off
 6. **Voice**: "Put me in 22A" — agent changes seat
 
-See [dashboard/README.md](dashboard/README.md) for the demo dashboard.
+### Dashboard
+
+![SkyOwl Airlines Dashboard](docs/SkyOwl%20Airlines%20Twilio%20AWS%20Dashboard.png)
+
+See [dashboard/README.md](dashboard/README.md) for details.
 
 ## Project Structure
 
