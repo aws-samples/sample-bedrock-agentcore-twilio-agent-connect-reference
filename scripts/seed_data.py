@@ -10,7 +10,7 @@ Table names derived from PROJECT_NAME env var:
 
 Usage:
     python scripts/seed_data.py
-    make deploy-application  (calls this after CDK deploy)
+    make setup-aws  (calls this after CDK deploy)
 """
 
 import logging

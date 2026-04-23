@@ -98,8 +98,8 @@ run-ngrok: ## TAC server + dashboard locally + ngrok tunnel
 		echo ""; \
 		exit 1; \
 	fi
-	@if [ -z "$(TWILIO_TAC_CONVERSATION_CONFIGURATION_ID)" ]; then \
-		echo "[ERROR] TWILIO_TAC_CONVERSATION_CONFIGURATION_ID is empty."; \
+	@if [ -z "$(TWILIO_CONVERSATION_CONFIGURATION_ID)" ]; then \
+		echo "[ERROR] TWILIO_CONVERSATION_CONFIGURATION_ID is empty."; \
 		echo "[ERROR] Run 'make setup-twilio' first."; \
 		exit 1; \
 	fi
@@ -133,9 +133,31 @@ run-ngrok: ## TAC server + dashboard locally + ngrok tunnel
 			exit 1; \
 		fi; \
 		\
-		OLD_DOMAIN=$$(grep "^TWILIO_TAC_VOICE_PUBLIC_DOMAIN=" .env 2>/dev/null | cut -d= -f2-); \
-		sed -i.bak "s|^TWILIO_TAC_VOICE_PUBLIC_DOMAIN=.*|TWILIO_TAC_VOICE_PUBLIC_DOMAIN=$$NGROK_URL|" .env && rm -f .env.bak; \
-		echo "[INFO] .env: TWILIO_TAC_VOICE_PUBLIC_DOMAIN: $$OLD_DOMAIN -> $$NGROK_URL"; \
+		OLD_DOMAIN=$$(grep "^TWILIO_VOICE_PUBLIC_DOMAIN=" .env 2>/dev/null | cut -d= -f2-); \
+		sed -i.bak "s|^TWILIO_VOICE_PUBLIC_DOMAIN=.*|TWILIO_VOICE_PUBLIC_DOMAIN=$$NGROK_URL|" .env && rm -f .env.bak; \
+		echo "[INFO] .env: TWILIO_VOICE_PUBLIC_DOMAIN: $$OLD_DOMAIN -> $$NGROK_URL"; \
+		echo ""; \
+		echo "[INFO] Attempting to update Twilio webhook configuration with domain $$NGROK_URL..."; \
+		if [ -n "$(TWILIO_API_KEY)" ] && [ -n "$(TWILIO_API_SECRET)" ] && [ -n "$(TWILIO_CONVERSATION_CONFIGURATION_ID)" ]; then \
+			curl -s -X PUT \
+				"https://conversations.twilio.com/v2/ControlPlane/Configurations/$(TWILIO_CONVERSATION_CONFIGURATION_ID)" \
+				-u "$(TWILIO_API_KEY):$(TWILIO_API_SECRET)" \
+				-H "Content-Type: application/json" \
+				-d "{\"statusCallbacks\": [{\"url\": \"https://$$NGROK_URL/webhook\", \"method\": \"POST\"}]}" > /dev/null 2>&1 \
+				&& echo "[INFO] Maestro statusCallbacks updated: https://$$NGROK_URL/webhook" \
+				|| echo "[WARN] Failed to update statusCallbacks. Update manually in Twilio Console -> Conversation Configurations."; \
+			if [ -n "$(CONVERSATION_INTELLIGENCE_CONFIGURATION_ID)" ]; then \
+				curl -s -X PUT \
+					"https://intelligence.twilio.com/v3/ControlPlane/Configurations/$(CONVERSATION_INTELLIGENCE_CONFIGURATION_ID)" \
+					-u "$(TWILIO_API_KEY):$(TWILIO_API_SECRET)" \
+					-H "Content-Type: application/json" \
+					-d "{\"rules\": [{\"displayName\": \"Real-time sentiment\", \"operators\": [{\"id\": \"intelligence_operator_01kcrvw16kfa88qvgrfmr7y151\"}], \"triggers\": [{\"on\": \"COMMUNICATION\"}], \"actions\": [{\"type\": \"WEBHOOK\", \"method\": \"POST\", \"url\": \"https://$$NGROK_URL/ci-webhook\"}]}, {\"displayName\": \"Post-conversation summary\", \"operators\": [{\"id\": \"intelligence_operator_01kcv35pnkeysaf6z6cqtbpegn\"}], \"triggers\": [{\"on\": \"CONVERSATION_END\"}], \"actions\": [{\"type\": \"WEBHOOK\", \"method\": \"POST\", \"url\": \"https://$$NGROK_URL/ci-webhook\"}]}]}" > /dev/null 2>&1 \
+					&& echo "[INFO] CI webhook updated: https://$$NGROK_URL/ci-webhook" \
+					|| echo "[WARN] Failed to update CI webhook."; \
+			fi; \
+		else \
+			echo "[INFO] Twilio credentials not set — skipping webhook update. Run make setup-twilio first."; \
+		fi; \
 		echo ""; \
 		echo "##############################################################"; \
 		echo "#  SkyOwl Airlines - Voice AI Demo"; \
@@ -146,7 +168,7 @@ run-ngrok: ## TAC server + dashboard locally + ngrok tunnel
 		echo "#"; \
 		echo "#  NEXT STEPS:"; \
 		echo "#    1. Go to Twilio Console > Phone Numbers > Active Numbers"; \
-		echo "#    2. Click your number: $(TWILIO_TAC_PHONE_NUMBER)"; \
+		echo "#    2. Click your number: $(TWILIO_PHONE_NUMBER)"; \
 		echo "#    3. Under \"Voice Configuration\", set webhook to:"; \
 		echo "#         https://$$NGROK_URL/twiml"; \
 		echo "#    4. Call your Twilio number to start a conversation"; \
@@ -157,7 +179,7 @@ run-ngrok: ## TAC server + dashboard locally + ngrok tunnel
 		echo "#  Press Ctrl+C to stop all processes."; \
 		echo "##############################################################"; \
 		echo ""; \
-		TWILIO_TAC_VOICE_PUBLIC_DOMAIN=$$NGROK_URL uv run python -m tac_server.main; \
+		TWILIO_VOICE_PUBLIC_DOMAIN=$$NGROK_URL uv run python -m tac_server.main; \
 	'
 
 run-cloudfront: ## AWS deploy with CloudFront (no custom domain needed)
@@ -185,7 +207,7 @@ run-cloudfront: ## AWS deploy with CloudFront (no custom domain needed)
 	echo "[INFO] Container runtime: $$CMD"; \
 	echo ""; \
 	\
-	echo "[1/5] Creating ECR repo: $(ECR_REPO_NAME)"; \
+	echo "[1/6] Creating ECR repo: $(ECR_REPO_NAME)"; \
 	if aws ecr describe-repositories --repository-names $(ECR_REPO_NAME) --region $(AWS_REGION) >/dev/null 2>&1; then \
 		echo "       Already exists."; \
 	else \
@@ -210,7 +232,7 @@ run-cloudfront: ## AWS deploy with CloudFront (no custom domain needed)
 	aws ecr get-login-password --region $(AWS_REGION) | $$CMD login --username AWS --password-stdin $$AWS_ACCOUNT_ID.dkr.ecr.$(AWS_REGION).amazonaws.com; \
 	echo ""; \
 	\
-	echo "[2/5] Building + pushing TAC server image..."; \
+	echo "[2/6] Building + pushing TAC server image..."; \
 	bash scripts/build-wheels.sh; \
 	uv export --no-hashes --no-emit-project | grep -v "^tac-aws @" | grep -v "^twilio-agent-connect @" > requirements.txt; \
 	$$CMD build --platform linux/amd64 -f tac_server/Dockerfile -t $(ECR_REPO_NAME):tac-server .; \
@@ -218,30 +240,79 @@ run-cloudfront: ## AWS deploy with CloudFront (no custom domain needed)
 	$$CMD push $$ECR_URI:tac-server; \
 	echo ""; \
 	\
-	echo "[3/5] Building + pushing dashboard image..."; \
+	echo "[3/6] Building + pushing dashboard image..."; \
 	$$CMD build --platform linux/amd64 -t $(ECR_REPO_NAME):dashboard dashboard/; \
 	$$CMD tag $(ECR_REPO_NAME):dashboard $$ECR_URI:dashboard; \
 	$$CMD push $$ECR_URI:dashboard; \
 	echo ""; \
 	\
-	echo "[4/5] Deploying ServerCloudFront stack..."; \
+	echo "[4/6] Deploying ServerCloudFront stack..."; \
 	echo "       (CloudFront creation may take 5-10 minutes on first deploy.)"; \
 	cd $(CDK_DIR) && npm install --silent && npx cdk deploy $(PROJECT_NAME)-ServerCloudFront --require-approval never; \
 	echo ""; \
 	\
-	echo "[5/5] Updating .env with CloudFront domain..."; \
+	echo "[4.5/6] Forcing ECS redeployment (pull latest images)..."; \
+	echo "       ECS uses static image tags — force new deployment to pull updated images."; \
+	CF_CLUSTER=$$(aws cloudformation describe-stacks \
+		--stack-name $(PROJECT_NAME)-ServerCloudFront \
+		--region $(AWS_REGION) \
+		--query "Stacks[0].Outputs[?OutputKey=='ClusterName'].OutputValue | [0]" \
+		--output text 2>/dev/null); \
+	CF_TAC_SVC=$$(aws cloudformation describe-stacks \
+		--stack-name $(PROJECT_NAME)-ServerCloudFront \
+		--region $(AWS_REGION) \
+		--query "Stacks[0].Outputs[?OutputKey=='TacServiceName'].OutputValue | [0]" \
+		--output text 2>/dev/null); \
+	CF_DASH_SVC=$$(aws cloudformation describe-stacks \
+		--stack-name $(PROJECT_NAME)-ServerCloudFront \
+		--region $(AWS_REGION) \
+		--query "Stacks[0].Outputs[?OutputKey=='DashboardServiceName'].OutputValue | [0]" \
+		--output text 2>/dev/null); \
+	if [ -n "$$CF_CLUSTER" ] && [ -n "$$CF_TAC_SVC" ]; then \
+		aws ecs update-service --cluster $$CF_CLUSTER --service $$CF_TAC_SVC --force-new-deployment --region $(AWS_REGION) --no-cli-pager > /dev/null 2>&1 || true; \
+		aws ecs update-service --cluster $$CF_CLUSTER --service $$CF_DASH_SVC --force-new-deployment --region $(AWS_REGION) --no-cli-pager > /dev/null 2>&1 || true; \
+		echo "[INFO] ECS services redeployed (cluster=$$CF_CLUSTER)."; \
+	else \
+		echo "[INFO] First deploy — ECS redeployment skipped (no existing cluster)."; \
+	fi; \
+	echo ""; \
+	\
+	echo "[5/6] Updating .env with CloudFront domain..."; \
 	CF_DOMAIN=$$(aws cloudformation describe-stacks \
 		--stack-name $(PROJECT_NAME)-ServerCloudFront \
 		--region $(AWS_REGION) \
 		--query "Stacks[0].Outputs[?OutputKey=='CloudFrontDomain'].OutputValue | [0]" \
 		--output text 2>/dev/null); \
-	OLD_DOMAIN=$$(grep "^TWILIO_TAC_VOICE_PUBLIC_DOMAIN=" $(CURDIR)/.env 2>/dev/null | cut -d= -f2-); \
-	if grep -q "^TWILIO_TAC_VOICE_PUBLIC_DOMAIN=" $(CURDIR)/.env 2>/dev/null; then \
-		sed -i.bak "s|^TWILIO_TAC_VOICE_PUBLIC_DOMAIN=.*|TWILIO_TAC_VOICE_PUBLIC_DOMAIN=$$CF_DOMAIN|" $(CURDIR)/.env && rm -f $(CURDIR)/.env.bak; \
+	OLD_DOMAIN=$$(grep "^TWILIO_VOICE_PUBLIC_DOMAIN=" $(CURDIR)/.env 2>/dev/null | cut -d= -f2-); \
+	if grep -q "^TWILIO_VOICE_PUBLIC_DOMAIN=" $(CURDIR)/.env 2>/dev/null; then \
+		sed -i.bak "s|^TWILIO_VOICE_PUBLIC_DOMAIN=.*|TWILIO_VOICE_PUBLIC_DOMAIN=$$CF_DOMAIN|" $(CURDIR)/.env && rm -f $(CURDIR)/.env.bak; \
 	else \
-		echo "TWILIO_TAC_VOICE_PUBLIC_DOMAIN=$$CF_DOMAIN" >> $(CURDIR)/.env; \
+		echo "TWILIO_VOICE_PUBLIC_DOMAIN=$$CF_DOMAIN" >> $(CURDIR)/.env; \
 	fi; \
-	echo "[INFO] .env: TWILIO_TAC_VOICE_PUBLIC_DOMAIN: $$OLD_DOMAIN -> $$CF_DOMAIN"; \
+	echo "[INFO] .env: TWILIO_VOICE_PUBLIC_DOMAIN: $$OLD_DOMAIN -> $$CF_DOMAIN"; \
+	echo ""; \
+	\
+	echo "[6/6] Attempting to update Twilio webhook configuration with domain $$CF_DOMAIN..."; \
+	if [ -n "$(TWILIO_API_KEY)" ] && [ -n "$(TWILIO_API_SECRET)" ] && [ -n "$(TWILIO_CONVERSATION_CONFIGURATION_ID)" ]; then \
+		curl -s -X PUT \
+			"https://conversations.twilio.com/v2/ControlPlane/Configurations/$(TWILIO_CONVERSATION_CONFIGURATION_ID)" \
+			-u "$(TWILIO_API_KEY):$(TWILIO_API_SECRET)" \
+			-H "Content-Type: application/json" \
+			-d "{\"statusCallbacks\": [{\"url\": \"https://$$CF_DOMAIN/webhook\", \"method\": \"POST\"}]}" > /dev/null 2>&1 \
+			&& echo "[INFO] Maestro statusCallbacks updated: https://$$CF_DOMAIN/webhook" \
+			|| echo "[WARN] Failed to update statusCallbacks. Update manually in Twilio Console -> Conversation Configurations."; \
+		if [ -n "$(CONVERSATION_INTELLIGENCE_CONFIGURATION_ID)" ]; then \
+			curl -s -X PUT \
+				"https://intelligence.twilio.com/v3/ControlPlane/Configurations/$(CONVERSATION_INTELLIGENCE_CONFIGURATION_ID)" \
+				-u "$(TWILIO_API_KEY):$(TWILIO_API_SECRET)" \
+				-H "Content-Type: application/json" \
+				-d "{\"rules\": [{\"displayName\": \"Real-time sentiment\", \"operators\": [{\"id\": \"intelligence_operator_01kcrvw16kfa88qvgrfmr7y151\"}], \"triggers\": [{\"on\": \"COMMUNICATION\"}], \"actions\": [{\"type\": \"WEBHOOK\", \"method\": \"POST\", \"url\": \"https://$$CF_DOMAIN/ci-webhook\"}]}, {\"displayName\": \"Post-conversation summary\", \"operators\": [{\"id\": \"intelligence_operator_01kcv35pnkeysaf6z6cqtbpegn\"}], \"triggers\": [{\"on\": \"CONVERSATION_END\"}], \"actions\": [{\"type\": \"WEBHOOK\", \"method\": \"POST\", \"url\": \"https://$$CF_DOMAIN/ci-webhook\"}]}]}" > /dev/null 2>&1 \
+				&& echo "[INFO] CI webhook updated: https://$$CF_DOMAIN/ci-webhook" \
+				|| echo "[WARN] Failed to update CI webhook."; \
+		fi; \
+	else \
+		echo "[INFO] Twilio credentials not set — skipping webhook update. Run 'make setup-twilio' first."; \
+	fi; \
 	echo ""; \
 	\
 	echo "##############################################################"; \
@@ -253,7 +324,7 @@ run-cloudfront: ## AWS deploy with CloudFront (no custom domain needed)
 	echo "#"; \
 	echo "#  NEXT STEPS:"; \
 	echo "#    1. Go to Twilio Console > Phone Numbers > Active Numbers"; \
-	echo "#    2. Click your number: $(TWILIO_TAC_PHONE_NUMBER)"; \
+	echo "#    2. Click your number: $(TWILIO_PHONE_NUMBER)"; \
 	echo "#    3. Under \"Voice Configuration\", set webhook to:"; \
 	echo "#         https://$$CF_DOMAIN/twiml"; \
 	echo "#    4. Call your Twilio number to start a conversation"; \
@@ -294,14 +365,14 @@ run-custom-domain: ## AWS deploy with custom domain (Route53 + ACM)
 	echo "[INFO] ============================================"; \
 	echo ""; \
 	\
-	echo "[1/5] Updating .env with domain..."; \
-	OLD_DOMAIN=$$(grep "^TWILIO_TAC_VOICE_PUBLIC_DOMAIN=" $(CURDIR)/.env 2>/dev/null | cut -d= -f2-); \
-	if grep -q "^TWILIO_TAC_VOICE_PUBLIC_DOMAIN=" $(CURDIR)/.env 2>/dev/null; then \
-		sed -i.bak "s|^TWILIO_TAC_VOICE_PUBLIC_DOMAIN=.*|TWILIO_TAC_VOICE_PUBLIC_DOMAIN=$$FULL_DOMAIN|" $(CURDIR)/.env && rm -f $(CURDIR)/.env.bak; \
+	echo "[1/7] Updating .env with domain..."; \
+	OLD_DOMAIN=$$(grep "^TWILIO_VOICE_PUBLIC_DOMAIN=" $(CURDIR)/.env 2>/dev/null | cut -d= -f2-); \
+	if grep -q "^TWILIO_VOICE_PUBLIC_DOMAIN=" $(CURDIR)/.env 2>/dev/null; then \
+		sed -i.bak "s|^TWILIO_VOICE_PUBLIC_DOMAIN=.*|TWILIO_VOICE_PUBLIC_DOMAIN=$$FULL_DOMAIN|" $(CURDIR)/.env && rm -f $(CURDIR)/.env.bak; \
 	else \
-		echo "TWILIO_TAC_VOICE_PUBLIC_DOMAIN=$$FULL_DOMAIN" >> $(CURDIR)/.env; \
+		echo "TWILIO_VOICE_PUBLIC_DOMAIN=$$FULL_DOMAIN" >> $(CURDIR)/.env; \
 	fi; \
-	echo "[INFO] .env: TWILIO_TAC_VOICE_PUBLIC_DOMAIN: $$OLD_DOMAIN -> $$FULL_DOMAIN"; \
+	echo "[INFO] .env: TWILIO_VOICE_PUBLIC_DOMAIN: $$OLD_DOMAIN -> $$FULL_DOMAIN"; \
 	echo ""; \
 	\
 	if command -v finch &>/dev/null; then \
@@ -312,7 +383,7 @@ run-custom-domain: ## AWS deploy with custom domain (Route53 + ACM)
 	echo "[INFO] Container runtime: $$CMD"; \
 	echo ""; \
 	\
-	echo "[2/5] Creating ECR repo: $(ECR_REPO_NAME)"; \
+	echo "[2/7] Creating ECR repo: $(ECR_REPO_NAME)"; \
 	if aws ecr describe-repositories --repository-names $(ECR_REPO_NAME) --region $(AWS_REGION) >/dev/null 2>&1; then \
 		echo "       Already exists."; \
 	else \
@@ -337,7 +408,7 @@ run-custom-domain: ## AWS deploy with custom domain (Route53 + ACM)
 	aws ecr get-login-password --region $(AWS_REGION) | $$CMD login --username AWS --password-stdin $$AWS_ACCOUNT_ID.dkr.ecr.$(AWS_REGION).amazonaws.com; \
 	echo ""; \
 	\
-	echo "[3/5] Building + pushing TAC server image..."; \
+	echo "[3/7] Building + pushing TAC server image..."; \
 	bash scripts/build-wheels.sh; \
 	uv export --no-hashes --no-emit-project | grep -v "^tac-aws @" | grep -v "^twilio-agent-connect @" > requirements.txt; \
 	$$CMD build --platform linux/amd64 -f tac_server/Dockerfile -t $(ECR_REPO_NAME):tac-server .; \
@@ -345,14 +416,63 @@ run-custom-domain: ## AWS deploy with custom domain (Route53 + ACM)
 	$$CMD push $$ECR_URI:tac-server; \
 	echo ""; \
 	\
-	echo "[4/5] Building + pushing dashboard image..."; \
+	echo "[4/7] Building + pushing dashboard image..."; \
 	$$CMD build --platform linux/amd64 -t $(ECR_REPO_NAME):dashboard dashboard/; \
 	$$CMD tag $(ECR_REPO_NAME):dashboard $$ECR_URI:dashboard; \
 	$$CMD push $$ECR_URI:dashboard; \
 	echo ""; \
 	\
-	echo "[5/5] Deploying ServerCustomDomain stack..."; \
+	echo "[5/7] Deploying ServerCustomDomain stack..."; \
 	cd $(CDK_DIR) && npm install --silent && npx cdk deploy $(PROJECT_NAME)-ServerCustomDomain --require-approval never; \
+	echo ""; \
+	\
+	echo "[5.5/7] Forcing ECS redeployment (pull latest images)..."; \
+	echo "       ECS uses static image tags — force new deployment to pull updated images."; \
+	CD_CLUSTER=$$(aws cloudformation describe-stacks \
+		--stack-name $(PROJECT_NAME)-ServerCustomDomain \
+		--region $(AWS_REGION) \
+		--query "Stacks[0].Outputs[?OutputKey=='ClusterName'].OutputValue | [0]" \
+		--output text 2>/dev/null); \
+	CD_TAC_SVC=$$(aws cloudformation describe-stacks \
+		--stack-name $(PROJECT_NAME)-ServerCustomDomain \
+		--region $(AWS_REGION) \
+		--query "Stacks[0].Outputs[?OutputKey=='TacServiceName'].OutputValue | [0]" \
+		--output text 2>/dev/null); \
+	CD_DASH_SVC=$$(aws cloudformation describe-stacks \
+		--stack-name $(PROJECT_NAME)-ServerCustomDomain \
+		--region $(AWS_REGION) \
+		--query "Stacks[0].Outputs[?OutputKey=='DashboardServiceName'].OutputValue | [0]" \
+		--output text 2>/dev/null); \
+	if [ -n "$$CD_CLUSTER" ] && [ -n "$$CD_TAC_SVC" ]; then \
+		aws ecs update-service --cluster $$CD_CLUSTER --service $$CD_TAC_SVC --force-new-deployment --region $(AWS_REGION) --no-cli-pager > /dev/null 2>&1 || true; \
+		aws ecs update-service --cluster $$CD_CLUSTER --service $$CD_DASH_SVC --force-new-deployment --region $(AWS_REGION) --no-cli-pager > /dev/null 2>&1 || true; \
+		echo "[INFO] ECS services redeployed (cluster=$$CD_CLUSTER)."; \
+	else \
+		echo "[INFO] First deploy — ECS redeployment skipped (no existing cluster)."; \
+	fi; \
+	echo ""; \
+	\
+	echo "[6/7] Attempting to update Twilio webhook configuration with domain $$FULL_DOMAIN..."; \
+	if [ -n "$(TWILIO_API_KEY)" ] && [ -n "$(TWILIO_API_SECRET)" ] && [ -n "$(TWILIO_CONVERSATION_CONFIGURATION_ID)" ]; then \
+		curl -s -X PUT \
+			"https://conversations.twilio.com/v2/ControlPlane/Configurations/$(TWILIO_CONVERSATION_CONFIGURATION_ID)" \
+			-u "$(TWILIO_API_KEY):$(TWILIO_API_SECRET)" \
+			-H "Content-Type: application/json" \
+			-d "{\"statusCallbacks\": [{\"url\": \"https://$$FULL_DOMAIN/webhook\", \"method\": \"POST\"}]}" > /dev/null 2>&1 \
+			&& echo "[INFO] Maestro statusCallbacks updated: https://$$FULL_DOMAIN/webhook" \
+			|| echo "[WARN] Failed to update statusCallbacks. Update manually in Twilio Console -> Conversation Configurations."; \
+		if [ -n "$(CONVERSATION_INTELLIGENCE_CONFIGURATION_ID)" ]; then \
+			curl -s -X PUT \
+				"https://intelligence.twilio.com/v3/ControlPlane/Configurations/$(CONVERSATION_INTELLIGENCE_CONFIGURATION_ID)" \
+				-u "$(TWILIO_API_KEY):$(TWILIO_API_SECRET)" \
+				-H "Content-Type: application/json" \
+				-d "{\"rules\": [{\"displayName\": \"Real-time sentiment\", \"operators\": [{\"id\": \"intelligence_operator_01kcrvw16kfa88qvgrfmr7y151\"}], \"triggers\": [{\"on\": \"COMMUNICATION\"}], \"actions\": [{\"type\": \"WEBHOOK\", \"method\": \"POST\", \"url\": \"https://$$FULL_DOMAIN/ci-webhook\"}]}, {\"displayName\": \"Post-conversation summary\", \"operators\": [{\"id\": \"intelligence_operator_01kcv35pnkeysaf6z6cqtbpegn\"}], \"triggers\": [{\"on\": \"CONVERSATION_END\"}], \"actions\": [{\"type\": \"WEBHOOK\", \"method\": \"POST\", \"url\": \"https://$$FULL_DOMAIN/ci-webhook\"}]}]}" > /dev/null 2>&1 \
+				&& echo "[INFO] CI webhook updated: https://$$FULL_DOMAIN/ci-webhook" \
+				|| echo "[WARN] Failed to update CI webhook."; \
+		fi; \
+	else \
+		echo "[INFO] Twilio credentials not set — skipping webhook update. Run 'make setup-twilio' first."; \
+	fi; \
 	echo ""; \
 	\
 	echo "##############################################################"; \
@@ -364,7 +484,7 @@ run-custom-domain: ## AWS deploy with custom domain (Route53 + ACM)
 	echo "#"; \
 	echo "#  NEXT STEPS:"; \
 	echo "#    1. Go to Twilio Console > Phone Numbers > Active Numbers"; \
-	echo "#    2. Click your number: $(TWILIO_TAC_PHONE_NUMBER)"; \
+	echo "#    2. Click your number: $(TWILIO_PHONE_NUMBER)"; \
 	echo "#    3. Under \"Voice Configuration\", set webhook to:"; \
 	echo "#         https://$$FULL_DOMAIN/twiml"; \
 	echo "#    4. Call your Twilio number to start a conversation"; \

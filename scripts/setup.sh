@@ -136,10 +136,10 @@ else
 fi
 
 # Git access to TAC SDK
-if git ls-remote https://github.com/twilio/twilio-agent-connect-python.git HEAD &> /dev/null; then
+if git ls-remote https://github.com/twilio-innovation/aws-twilio-agent-connect-python.git HEAD &> /dev/null; then
     info "  TAC SDK repo: accessible"
 else
-    error "  Cannot access TAC SDK repo. Configure git credentials for github.com/twilio/twilio-agent-connect-python"
+    error "  Cannot access TAC SDK repo. Configure git credentials for github.com/twilio-innovation/aws-twilio-agent-connect-python"
     PREREQ_OK=false
 fi
 
@@ -163,9 +163,9 @@ VALIDATION_OK=true
 REQUIRED_VARS=(
     "PROJECT_NAME"
     "AWS_REGION"
-    "TWILIO_TAC_ACCOUNT_SID"
-    "TWILIO_TAC_AUTH_TOKEN"
-    "TWILIO_TAC_PHONE_NUMBER"
+    "TWILIO_ACCOUNT_SID"
+    "TWILIO_AUTH_TOKEN"
+    "TWILIO_PHONE_NUMBER"
 )
 
 for var in "${REQUIRED_VARS[@]}"; do
@@ -209,4 +209,4 @@ info ""
 info "  Project:  $PROJECT_NAME"
 info "  Region:   $AWS_REGION"
 info ""
-info "Next: make setup-agentcore"
+info "Next: make setup-twilio"

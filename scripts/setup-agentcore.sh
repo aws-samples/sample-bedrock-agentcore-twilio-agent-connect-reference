@@ -10,7 +10,7 @@
 #
 # Usage:
 #   ./scripts/setup-agentcore.sh
-#   make setup-agentcore
+#   make setup-aws
 
 set -euo pipefail
 
@@ -77,7 +77,7 @@ json.dump(d, open(f, 'w'), indent=2)
 if [ -d "$AC_DIR/agentcore" ]; then
     info "Bedrock AgentCore project already exists at infra/$PROJECT_NAME/"
     info "Skipping create — updating environment variables and redeploying."
-    info "To recreate from scratch: rm -rf infra/$PROJECT_NAME/ && make setup-agentcore"
+    info "To recreate from scratch: rm -rf infra/$PROJECT_NAME/ && make setup-aws"
     echo ""
 
     inject_env_vars
@@ -189,4 +189,4 @@ info ""
 info "  Agent code:      agents/support_agent/"
 info "  Bedrock AgentCore state: infra/$PROJECT_NAME/"
 info ""
-info "Next: make setup-twilio-tac"
+info "Next: make run-cloudfront (or make run-ngrok)"

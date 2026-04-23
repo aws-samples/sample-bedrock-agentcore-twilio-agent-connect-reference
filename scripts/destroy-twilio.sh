@@ -13,7 +13,7 @@
 # Deletion order matters: Orchestrator references CI + Memory Store,
 # so it must be deleted first.
 #
-# After deletion, clears the auto-populated Section 4 vars in .env.
+# After deletion, clears the auto-populated Section 2 vars in .env.
 #
 # Usage: make destroy-twilio
 # =============================================================================
@@ -43,26 +43,26 @@ else
 fi
 
 # Validate auth credentials
-if [ -z "${TWILIO_TAC_ACCOUNT_SID:-}" ]; then
-    error "TWILIO_TAC_ACCOUNT_SID not set in .env"
+if [ -z "${TWILIO_ACCOUNT_SID:-}" ]; then
+    error "TWILIO_ACCOUNT_SID not set in .env"
     exit 1
 fi
-if [ -z "${TWILIO_TAC_AUTH_TOKEN:-}" ]; then
-    error "TWILIO_TAC_AUTH_TOKEN not set in .env"
+if [ -z "${TWILIO_AUTH_TOKEN:-}" ]; then
+    error "TWILIO_AUTH_TOKEN not set in .env"
     exit 1
 fi
 
-AUTH="$TWILIO_TAC_ACCOUNT_SID:$TWILIO_TAC_AUTH_TOKEN"
+AUTH="$TWILIO_ACCOUNT_SID:$TWILIO_AUTH_TOKEN"
 
 # Read resource IDs (may be empty if not yet created)
-CONV_CONFIG_ID="${TWILIO_TAC_CONVERSATION_CONFIGURATION_ID:-}"
-CI_CONFIG_ID="${TWILIO_TAC_CI_CONFIGURATION_ID:-}"
-MEMORY_STORE_ID="${TWILIO_TAC_MEMORY_STORE_ID:-}"
-API_KEY_SID="${TWILIO_TAC_API_KEY:-}"
+CONV_CONFIG_ID="${TWILIO_CONVERSATION_CONFIGURATION_ID:-}"
+CI_CONFIG_ID="${CONVERSATION_INTELLIGENCE_CONFIGURATION_ID:-}"
+MEMORY_STORE_ID="${MEMORY_STORE_ID:-}"
+API_KEY_SID="${TWILIO_API_KEY:-}"
 
 # Check if there's anything to destroy
 if [ -z "$CONV_CONFIG_ID" ] && [ -z "$CI_CONFIG_ID" ] && [ -z "$MEMORY_STORE_ID" ] && [ -z "$API_KEY_SID" ]; then
-    info "No Twilio resources found in .env (Section 4 is empty). Nothing to destroy."
+    info "No Twilio resources found in .env (Section 2 is empty). Nothing to destroy."
     exit 0
 fi
 
@@ -120,7 +120,7 @@ if [ -n "$CONV_CONFIG_ID" ]; then
     step "1/4 — Deleting Conversation Configuration (Orchestrator): $CONV_CONFIG_ID"
     delete_resource "Conversation Configuration" \
         "https://conversations.twilio.com/v2/ControlPlane/Configurations/$CONV_CONFIG_ID" \
-        "TWILIO_TAC_CONVERSATION_CONFIGURATION_ID"
+        "TWILIO_CONVERSATION_CONFIGURATION_ID"
 else
     step "1/4 — Conversation Configuration: not set, skipping."
 fi
@@ -132,7 +132,7 @@ if [ -n "$CI_CONFIG_ID" ]; then
     step "2/4 — Deleting Intelligence Configuration (CI): $CI_CONFIG_ID"
     delete_resource "Intelligence Configuration" \
         "https://intelligence.twilio.com/v3/ControlPlane/Configurations/$CI_CONFIG_ID" \
-        "TWILIO_TAC_CI_CONFIGURATION_ID"
+        "CONVERSATION_INTELLIGENCE_CONFIGURATION_ID"
 else
     step "2/4 — Intelligence Configuration: not set, skipping."
 fi
@@ -144,7 +144,7 @@ if [ -n "$MEMORY_STORE_ID" ]; then
     step "3/4 — Deleting Memory Store: $MEMORY_STORE_ID"
     delete_resource "Memory Store" \
         "https://memory.twilio.com/v1/ControlPlane/Stores/$MEMORY_STORE_ID" \
-        "TWILIO_TAC_MEMORY_STORE_ID"
+        "MEMORY_STORE_ID"
 else
     step "3/4 — Memory Store: not set, skipping."
 fi
@@ -155,15 +155,15 @@ fi
 if [ -n "$API_KEY_SID" ]; then
     step "4/4 — Deleting API Key: $API_KEY_SID"
     delete_resource "API Key" \
-        "https://api.twilio.com/2010-04-01/Accounts/${TWILIO_TAC_ACCOUNT_SID}/Keys/${API_KEY_SID}.json" \
-        "TWILIO_TAC_API_KEY"
+        "https://api.twilio.com/2010-04-01/Accounts/${TWILIO_ACCOUNT_SID}/Keys/${API_KEY_SID}.json" \
+        "TWILIO_API_KEY"
     # Also clear the API token (secret is not needed for deletion but should be cleared)
-    update_env "TWILIO_TAC_API_TOKEN" ""
+    update_env "TWILIO_API_SECRET" ""
 else
     step "4/4 — API Key: not set, skipping."
 fi
 
 echo ""
 info "Twilio resources destroyed."
-info ".env Section 4 cleared."
+info ".env Section 2 cleared."
 echo ""

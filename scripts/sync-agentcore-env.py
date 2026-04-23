@@ -77,7 +77,7 @@ def main() -> None:
 
     if not os.path.exists(state_file):
         logger.error(
-            f"deployed-state.json not found at {state_file}. Run `make setup-agentcore` first."
+            f"deployed-state.json not found at {state_file}. Run `make setup-aws` first."
         )
         sys.exit(1)
 
