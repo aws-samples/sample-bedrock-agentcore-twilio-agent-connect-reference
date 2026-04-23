@@ -167,11 +167,13 @@ run-ngrok: ## TAC server + dashboard locally + ngrok tunnel
 		echo "#  Dashboard (local):   http://localhost:8899/dashboard"; \
 		echo "#"; \
 		echo "#  NEXT STEPS:"; \
-		echo "#    1. Go to Twilio Console > Phone Numbers > Active Numbers"; \
-		echo "#    2. Click your number: $(TWILIO_PHONE_NUMBER)"; \
-		echo "#    3. Under \"Voice Configuration\", set webhook to:"; \
-		echo "#         https://$$NGROK_URL/twiml"; \
-		echo "#    4. Call your Twilio number to start a conversation"; \
+		echo "#    Voice: Set webhook in Twilio Console > Phone Numbers > Active Numbers"; \
+		echo "#           Click $(TWILIO_PHONE_NUMBER) > Voice Configuration > webhook:"; \
+		echo "#             https://$$NGROK_URL/twiml"; \
+		echo "#    SMS:   Automatically configured (Maestro statusCallbacks updated above)."; \
+		echo "#           Text your Twilio number to test."; \
+		echo "#"; \
+		echo "#    Call or text $(TWILIO_PHONE_NUMBER) to start a conversation!"; \
 		echo "#"; \
 		echo "#  Running on a remote machine (EC2/Cloud9)?"; \
 		echo "#    Dashboard needs a separate tunnel: ngrok http 8899"; \
@@ -323,11 +325,13 @@ run-cloudfront: ## AWS deploy with CloudFront (no custom domain needed)
 	echo "#  Dashboard:   https://$$CF_DOMAIN/dashboard"; \
 	echo "#"; \
 	echo "#  NEXT STEPS:"; \
-	echo "#    1. Go to Twilio Console > Phone Numbers > Active Numbers"; \
-	echo "#    2. Click your number: $(TWILIO_PHONE_NUMBER)"; \
-	echo "#    3. Under \"Voice Configuration\", set webhook to:"; \
-	echo "#         https://$$CF_DOMAIN/twiml"; \
-	echo "#    4. Call your Twilio number to start a conversation"; \
+	echo "#    Voice: Set webhook in Twilio Console > Phone Numbers > Active Numbers"; \
+	echo "#           Click $(TWILIO_PHONE_NUMBER) > Voice Configuration > webhook:"; \
+	echo "#             https://$$CF_DOMAIN/twiml"; \
+	echo "#    SMS:   Automatically configured (Maestro statusCallbacks updated above)."; \
+	echo "#           Text your Twilio number to test."; \
+	echo "#"; \
+	echo "#    Call or text $(TWILIO_PHONE_NUMBER) to start a conversation!"; \
 	echo "#"; \
 	echo "##############################################################"; \
 	echo ""
@@ -483,11 +487,13 @@ run-custom-domain: ## AWS deploy with custom domain (Route53 + ACM)
 	echo "#  Dashboard:   https://$$FULL_DOMAIN/dashboard"; \
 	echo "#"; \
 	echo "#  NEXT STEPS:"; \
-	echo "#    1. Go to Twilio Console > Phone Numbers > Active Numbers"; \
-	echo "#    2. Click your number: $(TWILIO_PHONE_NUMBER)"; \
-	echo "#    3. Under \"Voice Configuration\", set webhook to:"; \
-	echo "#         https://$$FULL_DOMAIN/twiml"; \
-	echo "#    4. Call your Twilio number to start a conversation"; \
+	echo "#    Voice: Set webhook in Twilio Console > Phone Numbers > Active Numbers"; \
+	echo "#           Click $(TWILIO_PHONE_NUMBER) > Voice Configuration > webhook:"; \
+	echo "#             https://$$FULL_DOMAIN/twiml"; \
+	echo "#    SMS:   Automatically configured (Maestro statusCallbacks updated above)."; \
+	echo "#           Text your Twilio number to test."; \
+	echo "#"; \
+	echo "#    Call or text $(TWILIO_PHONE_NUMBER) to start a conversation!"; \
 	echo "#"; \
 	echo "##############################################################"; \
 	echo ""
