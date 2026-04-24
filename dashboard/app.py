@@ -13,14 +13,16 @@ Routes:
     GET /api/twilio/conversation/{id}/messages → Messages for a specific conversation
 """
 
+import base64
 import logging
 import os
+import secrets
 from typing import Any
 
 import boto3
 import httpx
 from fastapi import FastAPI
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, RedirectResponse, Response
 
 from dashboard.templates import get_dashboard_html
 
@@ -61,6 +63,9 @@ RESERVATIONS_TABLE = f"{PROJECT_NAME}Reservations"
 FLIGHTS_TABLE = f"{PROJECT_NAME}Flights"
 
 TWILIO_AUTH = (TWILIO_API_KEY, TWILIO_API_TOKEN)
+
+# Dashboard authentication — basic auth. Falls back to TWILIO_API_KEY if DASHBOARD_PASSWORD not set.
+DASHBOARD_PASSWORD = os.environ.get("DASHBOARD_PASSWORD") or TWILIO_API_KEY
 MEMORY_BASE = "https://memory.twilio.com/v1"
 MAESTRO_BASE = "https://conversations.twilio.com/v2"
 
@@ -92,6 +97,34 @@ if _runtime_arn:
 # ---------------------------------------------------------------------------
 
 app = FastAPI(title="SkyOwl Dashboard", docs_url=None, redoc_url=None)
+
+# For production: add authentication (Amazon Cognito or ALB OIDC) before exposing dashboard endpoints.
+
+
+@app.middleware("http")
+async def dashboard_basic_auth(request, call_next):
+    """Basic auth on /dashboard paths. Skip /dashboard/health (ALB health check)."""
+    if request.url.path.startswith("/dashboard") and request.url.path != "/dashboard/health":
+        if not DASHBOARD_PASSWORD:
+            return await call_next(request)
+
+        auth = request.headers.get("Authorization", "")
+        if auth.startswith("Basic "):
+            try:
+                decoded = base64.b64decode(auth[6:]).decode("utf-8")
+                _, password = decoded.split(":", 1)
+                if secrets.compare_digest(password, DASHBOARD_PASSWORD):
+                    return await call_next(request)
+            except Exception:
+                pass
+
+        logger.warning(f"[AUTH] Dashboard auth failed from {request.client.host}")
+        return Response(
+            status_code=401,
+            headers={"WWW-Authenticate": 'Basic realm="SkyOwl Dashboard"'},
+        )
+
+    return await call_next(request)
 
 
 @app.get("/", include_in_schema=False)
