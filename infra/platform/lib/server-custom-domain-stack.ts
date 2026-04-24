@@ -47,6 +47,7 @@ import * as elbv2 from "aws-cdk-lib/aws-elasticloadbalancingv2";
 import * as iam from "aws-cdk-lib/aws-iam";
 import * as logs from "aws-cdk-lib/aws-logs";
 import * as s3 from "aws-cdk-lib/aws-s3";
+import * as wafv2 from "aws-cdk-lib/aws-wafv2";
 import * as acm from "aws-cdk-lib/aws-certificatemanager";
 import * as route53 from "aws-cdk-lib/aws-route53";
 import { Construct } from "constructs";
@@ -130,6 +131,39 @@ export class ServerCustomDomainStack extends Stack {
     });
 
     // -----------------------------------------------------------------
+    // WAF — rate-based rule: 200 requests per 5 minutes per IP
+    // Protects against abuse, bot scanning, and cost amplification attacks.
+    // REGIONAL scope for ALB (vs CLOUDFRONT scope in server-cloudfront-stack).
+    // -----------------------------------------------------------------
+    const webAcl = new wafv2.CfnWebACL(this, "WebAcl", {
+      scope: "REGIONAL",
+      defaultAction: { allow: {} },
+      visibilityConfig: {
+        sampledRequestsEnabled: true,
+        cloudWatchMetricsEnabled: true,
+        metricName: `${projectName}-cd-waf`,
+      },
+      rules: [
+        {
+          name: "RateLimitPerIP",
+          priority: 1,
+          action: { block: {} },
+          statement: {
+            rateBasedStatement: {
+              limit: 200,
+              aggregateKeyType: "IP",
+            },
+          },
+          visibilityConfig: {
+            sampledRequestsEnabled: true,
+            cloudWatchMetricsEnabled: true,
+            metricName: `${projectName}-cd-rate-limit`,
+          },
+        },
+      ],
+    });
+
+    // -----------------------------------------------------------------
     // TAC Server — ECS Fargate + HTTPS ALB via L2 pattern
     //
     // ApplicationLoadBalancedFargateService creates:
@@ -199,6 +233,12 @@ export class ServerCustomDomainStack extends Stack {
     });
 
     tacService.loadBalancer.logAccessLogs(accessLogsBucket, "alb");
+
+    // Associate WAF with ALB
+    new wafv2.CfnWebACLAssociation(this, "WebAclAssociation", {
+      resourceArn: tacService.loadBalancer.loadBalancerArn,
+      webAclArn: webAcl.attrArn,
+    });
 
     // IAM: Bedrock AgentCore access
     // Security — Bedrock AgentCore Runtime IAM (Shared Responsibility):
