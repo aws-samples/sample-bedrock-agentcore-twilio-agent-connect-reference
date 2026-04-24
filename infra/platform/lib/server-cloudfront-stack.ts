@@ -53,6 +53,7 @@ import * as elbv2 from "aws-cdk-lib/aws-elasticloadbalancingv2";
 import * as iam from "aws-cdk-lib/aws-iam";
 import * as logs from "aws-cdk-lib/aws-logs";
 import * as s3 from "aws-cdk-lib/aws-s3";
+import * as wafv2 from "aws-cdk-lib/aws-wafv2";
 import { Construct } from "constructs";
 
 export interface ServerCloudFrontStackProps extends StackProps {
@@ -144,6 +145,38 @@ export class ServerCloudFrontStack extends Stack {
     });
 
     // -----------------------------------------------------------------
+    // -----------------------------------------------------------------
+    // WAF — rate-based rule: 200 requests per 5 minutes per IP
+    // Protects against abuse, bot scanning, and cost amplification attacks.
+    // -----------------------------------------------------------------
+    const webAcl = new wafv2.CfnWebACL(this, "WebAcl", {
+      scope: "CLOUDFRONT",
+      defaultAction: { allow: {} },
+      visibilityConfig: {
+        sampledRequestsEnabled: true,
+        cloudWatchMetricsEnabled: true,
+        metricName: `${projectName}-waf`,
+      },
+      rules: [
+        {
+          name: "RateLimitPerIP",
+          priority: 1,
+          action: { block: {} },
+          statement: {
+            rateBasedStatement: {
+              limit: 200,
+              aggregateKeyType: "IP",
+            },
+          },
+          visibilityConfig: {
+            sampledRequestsEnabled: true,
+            cloudWatchMetricsEnabled: true,
+            metricName: `${projectName}-rate-limit`,
+          },
+        },
+      ],
+    });
+
     // CloudFront Distribution
     //
     // Created BEFORE the ECS task definition so that
@@ -155,6 +188,7 @@ export class ServerCloudFrontStack extends Stack {
       enableLogging: true,
       logBucket: accessLogsBucket,
       logFilePrefix: "cloudfront/",
+      webAclId: webAcl.attrArn,
       defaultBehavior: {
         origin: new origins.HttpOrigin(alb.loadBalancerDnsName, {
           protocolPolicy: cloudfront.OriginProtocolPolicy.HTTP_ONLY,

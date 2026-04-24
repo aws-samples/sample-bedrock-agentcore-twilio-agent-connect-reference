@@ -17,10 +17,12 @@ import logging
 import os
 import time
 from typing import Any
+from urllib.parse import parse_qs
 
 import boto3
 import websockets
 from dotenv import load_dotenv
+from fastapi.responses import JSONResponse
 
 from tac import TAC
 from tac.core.config import TACConfig
@@ -29,6 +31,7 @@ from tac.channels.sms import SMSChannelConfig
 from tac.models.session import ConversationSession
 from tac.server import TACFastAPIServer
 from tac.server.config import TACServerConfig
+from twilio.request_validator import RequestValidator
 from tac.session import ThreadSafeSessionManager
 from bedrock_agentcore.runtime import AgentCoreRuntimeClient
 from tac_aws.connectors import BedrockAgentCoreConnector
@@ -198,6 +201,55 @@ server = TACFastAPIServer(
         public_domain=os.environ.get("TWILIO_VOICE_PUBLIC_DOMAIN", ""),
     ),
 )
+
+
+# ═══════════════════════════════════════════════════════════════════════════
+# 6. Twilio Webhook Signature Validation
+# ═══════════════════════════════════════════════════════════════════════════
+# Validates X-Twilio-Signature on inbound Twilio webhooks.
+# Blocks forged requests that could trigger LLM invocations or SMS sends.
+# Uses request.body() (not request.form()) to preserve body for downstream handlers.
+
+TWILIO_AUTH_TOKEN = os.environ.get("TWILIO_AUTH_TOKEN") or exit(
+    "TWILIO_AUTH_TOKEN not set. Run: make setup-twilio"
+)
+PUBLIC_DOMAIN = os.environ.get("TWILIO_VOICE_PUBLIC_DOMAIN") or exit(
+    "TWILIO_VOICE_PUBLIC_DOMAIN not set. Run: make run-ngrok, make run-cloudfront, or make run-custom-domain"
+)
+VALIDATED_PATHS = {"/webhook", "/twiml", "/conversation-relay-callback"}
+_validator = RequestValidator(TWILIO_AUTH_TOKEN)
+
+
+@server.app.middleware("http")
+async def twilio_signature_validation(request, call_next):
+    """Validate X-Twilio-Signature on inbound Twilio webhooks."""
+    if request.method == "POST" and request.url.path in VALIDATED_PATHS:
+        signature = request.headers.get("x-twilio-signature")
+        if not signature:
+            logger.warning(f"[AUTH] Missing signature on {request.url.path}")
+            return JSONResponse(status_code=403, content={"error": "Invalid signature"})
+
+        # Build URL from known public domain — avoids proxy header issues behind CloudFront.
+        # Twilio signs https://<configured_domain>/<path>. TWILIO_VOICE_PUBLIC_DOMAIN is
+        # set by make run-* to the ngrok, CloudFront, or custom domain.
+        url = f"https://{PUBLIC_DOMAIN}{request.url.path}"
+        if request.url.query:
+            url = f"{url}?{request.url.query}"
+
+        raw_body = await request.body()
+        content_type = request.headers.get("content-type", "")
+
+        # JSON body → params={} (Maestro webhooks — signature computed over URL only)
+        # Form body → parse to dict (voice callbacks — signature includes POST params)
+        params = {} if "json" in content_type else {
+            k: v[0] for k, v in parse_qs(raw_body.decode("utf-8"), keep_blank_values=True).items()
+        }
+
+        if not _validator.validate(url, params, signature):
+            logger.warning(f"[AUTH] Invalid signature on {request.url.path}")
+            return JSONResponse(status_code=403, content={"error": "Invalid signature"})
+
+    return await call_next(request)
 
 
 @server.app.get("/health")

@@ -11,7 +11,7 @@ GitHub issue.
 | Threat | Mitigation | Status |
 |--------|-----------|--------|
 | Unauthorized agent invocation | IAM: 5 specific invoke actions scoped to project runtime ARN pattern | ✅ |
-| Forged webhook requests | TAC SDK validates Twilio webhook signatures; SigV4 presigned URLs for Bedrock AgentCore connections | ✅ |
+| Forged webhook requests | Twilio `RequestValidator` validates `X-Twilio-Signature` on `/webhook`, `/twiml`, `/conversation-relay-callback`; URL built from `TWILIO_VOICE_PUBLIC_DOMAIN` (avoids proxy header issues behind CloudFront); SigV4 presigned URLs for Bedrock AgentCore connections | ✅ |
 | Direct ALB access bypassing CloudFront | Security groups restrict ingress to ALB SG only; CloudFront enforces HTTPS | ✅ |
 | Container escape | Non-root user (`appuser`); AWS Fargate managed host; ECR scan-on-push | ✅ |
 | Cross-site scripting (dashboard) | `escapeHtml()` on all dynamic content from database and API responses | ✅ |
@@ -20,7 +20,7 @@ GitHub issue.
 | PII exposure in logs | User inputs, agent responses, and credentials excluded from logging; 1-week retention auto-expire | ✅ |
 | Prompt injection via voice input | `_sanitize_prompt()` on all inputs; STT handled by Twilio; system prompt constraints | ⚠️ Partial — configure Amazon Bedrock Guardrails for production |
 | Credential exposure | `.env` gitignored; no secrets in code or git history | ⚠️ Partial — migrate to AWS Secrets Manager for production |
-| DDoS / resource exhaustion | Amazon CloudFront edge caching and DDoS protection | ⚠️ Partial — add AWS WAF for production |
+| DDoS / resource exhaustion | Amazon CloudFront edge caching and DDoS protection; AWS WAF rate limiting (200 req/5min per IP) on CloudFront and ALB | ✅ |
 
 ## Scan Results
 
@@ -89,6 +89,9 @@ All customer personally identifiable information (PII) — phone numbers, custom
 - **Input validation and prompt sanitization**: `_sanitize_prompt()` validates message length (10,000 characters), type, and whitespace on all WebSocket and HTTP payloads in `tac_server/main.py` and `agents/support_agent/main.py`. Profile ID format validation (alphanumeric, max 100 characters) on dashboard endpoints in `dashboard/app.py`. For production, configure Amazon Bedrock Guardrails for content filtering and prompt attack prevention.
 - **XSS protection**: `escapeHtml()` applied to all database and API values rendered in the dashboard HTML templates in `dashboard/templates.py`.
 - **Point-in-time recovery**: Enabled on both Amazon DynamoDB tables for backup and recovery.
+- **Webhook signature validation**: Twilio `RequestValidator` validates `X-Twilio-Signature` HMAC on all inbound Twilio webhooks (`/webhook`, `/twiml`, `/conversation-relay-callback`). URL built from `TWILIO_VOICE_PUBLIC_DOMAIN` environment variable to avoid proxy header reconstruction issues behind CloudFront. Server exits on startup if `TWILIO_AUTH_TOKEN` or `TWILIO_VOICE_PUBLIC_DOMAIN` is not set. See `tac_server/main.py`.
+- **Dashboard basic auth**: HTTP Basic Authentication middleware on all `/dashboard*` endpoints (except `/dashboard/health` for ALB health checks). Password from `DASHBOARD_PASSWORD` environment variable, falls back to `TWILIO_API_KEY`. See `dashboard/app.py`.
+- **AWS WAF rate limiting**: Rate-based rules (200 requests per 5 minutes per IP) on both deployment flows. CloudFront stack: `CLOUDFRONT` scope WebACL attached via `webAclId`. Custom Domain stack: `REGIONAL` scope WebACL attached via `CfnWebACLAssociation` on ALB. See `server-cloudfront-stack.ts` and `server-custom-domain-stack.ts`.
 
 ## Service Security Guidelines
 
@@ -184,13 +187,13 @@ For production deployments, implement the following additional controls:
 | Priority | Control | Demo Status | Production Recommendation |
 |----------|---------|------------|--------------------------|
 | 1 | Amazon Bedrock Guardrails | Not configured | **Must be configured before production deployment.** Configure content filters for harmful content, PII detection to prevent data leakage, and prompt attack filters to mitigate injection attempts. |
-| 2 | Authentication | None on dashboard | **Dashboard endpoints require authentication before exposing to users.** Implement Amazon Cognito or Application Load Balancer OIDC authentication. |
+| 2 | Authentication | Basic auth on dashboard (`DASHBOARD_PASSWORD`) | **For production, implement Amazon Cognito or Application Load Balancer OIDC authentication** for stronger identity verification and session management. |
 | 3 | Secrets management | `.env` files | **Migrate all credentials to AWS Secrets Manager** with automatic rotation: `aws secretsmanager create-secret --name ${PROJECT}/twilio-credentials --secret-string '{"sid":"...","token":"..."}'` |
 | 4 | AWS CloudTrail data events | Not enabled | Enable for Amazon DynamoDB and Amazon S3 to log all data operations for audit compliance. |
-| 5 | AWS WAF | Not configured | Deploy AWS WAF on Application Load Balancer or Amazon CloudFront for request filtering, rate limiting, and DDoS protection. |
+| 5 | AWS WAF | ✅ Rate limiting (200 req/5min per IP) | Add managed rule groups (e.g., AWSManagedRulesCommonRuleSet) for SQL injection, XSS, and bot protection. |
 | 6 | Amazon CloudWatch Logs encryption | Default encryption | Configure customer-managed AWS KMS keys for log groups containing sensitive data. |
 | 7 | VPC endpoints | Not configured | AWS PrivateLink endpoints for Amazon DynamoDB, Amazon Bedrock, and Amazon CloudWatch to keep traffic within VPC. |
-| 8 | Rate limiting | Not configured | AWS WAF rate-based rules or Amazon API Gateway throttling on public endpoints. |
+| 8 | Rate limiting | ✅ AWS WAF rate-based rules (200 req/5min per IP) | Tune rate limits per endpoint. Add Amazon API Gateway throttling for finer-grained control. |
 | 9 | DNSSEC | Not enabled | Enable on Amazon Route 53 hosted zone for DNS integrity verification. |
 | 10 | Container image signing | Not configured | AWS Signer for image provenance verification before deployment. |
 | 11 | Amazon CloudWatch alarms | Not configured | Alarms for error rates, latency spikes, throttling, and unusual invocation patterns. |

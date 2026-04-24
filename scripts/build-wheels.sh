@@ -48,7 +48,7 @@ TAC_AWS_COMMIT=$(python3 -c "
 import re
 with open('$PROJECT_ROOT/uv.lock') as f:
     content = f.read()
-match = re.search(r'aws-twilio-agent-connect-python\.git#([a-f0-9]+)', content)
+match = re.search(r'aws-twilio-agent-connect-python\.git[^#]*#([a-f0-9]+)', content)
 if match:
     print(match.group(1))
 else:
