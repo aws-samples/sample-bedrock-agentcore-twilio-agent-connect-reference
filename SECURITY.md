@@ -179,7 +179,7 @@ See [Threat Overview](#threat-overview) above for the complete threat/mitigation
 | 7 | XSS protection | ✅ Implemented | `escapeHtml()` on all dynamic content in `dashboard/templates.py` |
 | 8 | Point-in-time recovery | ✅ Implemented | `aws dynamodb describe-continuous-backups` |
 
-## Production Considerations
+## Considerations for Production
 
 This is a reference architecture for developer education and demonstration.
 For production deployments, implement the following additional controls:
@@ -190,7 +190,7 @@ For production deployments, implement the following additional controls:
 | 2 | Authentication | Basic auth on dashboard (`DASHBOARD_PASSWORD`) | **For production, implement Amazon Cognito or Application Load Balancer OIDC authentication** for stronger identity verification and session management. |
 | 3 | Secrets management | `.env` files | **Migrate all credentials to AWS Secrets Manager** with automatic rotation: `aws secretsmanager create-secret --name ${PROJECT}/twilio-credentials --secret-string '{"sid":"...","token":"..."}'` |
 | 4 | AWS CloudTrail data events | Not enabled | Enable for Amazon DynamoDB and Amazon S3 to log all data operations for audit compliance. |
-| 5 | AWS WAF | ✅ Rate limiting (200 req/5min per IP) | Add managed rule groups (e.g., AWSManagedRulesCommonRuleSet) for SQL injection, XSS, and bot protection. |
+| 5 | AWS WAF | ✅ Rate limiting (200 req/5min per IP) | Add managed rule groups (e.g., AWSManagedRulesCommonRuleSet) for SQL injection, XSS, and bot protection. Restrict webhook endpoint source IPs to [Twilio's published IP ranges](https://www.twilio.com/docs/sip-trunking/ip-addresses). |
 | 6 | Amazon CloudWatch Logs encryption | Default encryption | Configure customer-managed AWS KMS keys for log groups containing sensitive data. |
 | 7 | VPC endpoints | Not configured | AWS PrivateLink endpoints for Amazon DynamoDB, Amazon Bedrock, and Amazon CloudWatch to keep traffic within VPC. |
 | 8 | Rate limiting | ✅ AWS WAF rate-based rules (200 req/5min per IP) | Tune rate limits per endpoint. Add Amazon API Gateway throttling for finer-grained control. |

@@ -56,8 +56,8 @@ graph LR
     CFD --> ALB
     R53 --> ALB
     ALB --> TAC
-    TAC -.->|"WSS presigned"| RT
-    NGR -.->|"WSS presigned"| RT
+    TAC -.->|"WSS SigV4"| RT
+    NGR -.->|"WSS SigV4"| RT
     TAC -->|HTTPS| CO
     TAC -->|HTTPS| CM
     CO -->|HTTPS| CI
@@ -82,7 +82,9 @@ For detailed call flow and infrastructure diagrams, see [docs/architecture.md](d
 
 ## ⚠️ Security & Production Readiness
 
-This is a reference architecture demonstrating integration patterns, not production-ready infrastructure or guardrails. Security controls are implemented for the demo environment (IAM least privilege, encryption at rest and in transit, container hardening, input validation, XSS protection). For production deployment guidance including Amazon Bedrock Guardrails, authentication, secrets management, and WAF configuration, see [SECURITY.md](SECURITY.md).
+This is a reference architecture for developer education, not production-hardened infrastructure. All publicly-accessible endpoints are protected: inbound Twilio webhooks (`/twiml`, `/webhook`, `/conversation-relay-callback`) require valid `X-Twilio-Signature` HMAC — forged requests are rejected with 403 before any LLM invocation occurs. The dashboard requires HTTP Basic Auth (set `DASHBOARD_PASSWORD` in `.env`, falls back to `TWILIO_API_KEY`). AWS WAF rate limiting (200 requests per 5 minutes per IP) is enforced on both CloudFront and ALB to prevent volumetric attacks.
+
+For production deployments: restrict WAF source IPs to [Twilio's published IP ranges](https://www.twilio.com/docs/sip-trunking/ip-addresses), configure Amazon Bedrock Guardrails for content filtering, and migrate secrets to AWS Secrets Manager. See [SECURITY.md](SECURITY.md) for the full threat model, shared responsibility breakdown, and production recommendations.
 
 ## Key Highlights
 

@@ -55,8 +55,8 @@ graph LR
     CFD --> ALB
     R53 --> ALB
     ALB --> TAC
-    TAC -.->|"WSS presigned"| RT
-    NGR -.->|"WSS presigned"| RT
+    TAC -.->|"WSS SigV4"| RT
+    NGR -.->|"WSS SigV4"| RT
     TAC -->|HTTPS| CO
     TAC -->|HTTPS| CM
     CO -->|HTTPS| CI
@@ -137,7 +137,7 @@ graph TB
     CF <-->|HTTP:80| ALB
     ALB <-->|:8000| TAC
     ALB -->|:8899| DASH
-    TAC <-->|WSS presigned URL| RT
+    TAC <-->|WSS SigV4| RT
     RT --> MVM
     MVM -->|Tool calls| DDB
     MVM -.->|Gateway tools| GW
@@ -188,7 +188,7 @@ sequenceDiagram
 
     Note over TAC,VM: Memory context injected into agent system prompt
 
-    TAC->>AC: WSS presigned URL (session_id = profile_id)
+    TAC->>AC: WSS SigV4 (session_id = profile_id)
     AC->>VM: Spawn microVM (Strands + Claude Haiku)
 
     loop Each voice utterance (streaming)
