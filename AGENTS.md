@@ -198,6 +198,7 @@ Deployed as a separate ECS service behind the same ALB, routed via `/dashboard*`
 | Channel-aware agent | Structured payload `{prompt, channel, memoryContext}`. Agent applies voice/SMS rules from system prompt. |
 | Profile-based session continuity | `profile_id or conversation_id` for AgentCore session ID. Returning callers reconnect to same microVM. |
 | Zero manual Twilio Console steps | `make run-*` auto-configures voice webhook, SMS statusCallbacks, and CI webhook with deployed domain. |
+| `RequestValidator` over TAC SDK's `validate_twilio_webhook` | TAC SDK reconstructs URL from `X-Forwarded-Proto` + `X-Forwarded-Host`; behind CloudFront→ALB both are wrong (ALB overwrites proto to `http`, CloudFront replaces Host with ALB DNS). No CF/ALB setting can fix this. We use Twilio SDK's `RequestValidator` directly with URL built from `TWILIO_VOICE_PUBLIC_DOMAIN` — works across all 3 flows. Note: `parse_qs` requires `keep_blank_values=True` for Twilio form payloads (empty params like `ToZip=""` are included in signature computation). |
 
 ## Reference Documentation
 

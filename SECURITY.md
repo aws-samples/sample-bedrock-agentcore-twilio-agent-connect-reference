@@ -16,7 +16,7 @@ GitHub issue.
 | Container escape | Non-root user (`appuser`); AWS Fargate managed host; ECR scan-on-push | ✅ |
 | Cross-site scripting (dashboard) | `escapeHtml()` on all dynamic content from database and API responses | ✅ |
 | Data exfiltration | No real PII in AWS; all customer data managed by Twilio; synthetic demo data only | ✅ |
-| Session hijacking | Twilio-generated unique profile IDs; Bedrock AgentCore microVM per conversation; presigned URLs (300s expiry); 15-minute idle timeout | ✅ |
+| Session hijacking | Twilio-generated unique profile IDs; Bedrock AgentCore microVM per conversation; SigV4-signed WebSocket headers (time-bound); 15-minute idle timeout | ✅ |
 | PII exposure in logs | User inputs, agent responses, and credentials excluded from logging; 1-week retention auto-expire | ✅ |
 | Prompt injection via voice input | `_sanitize_prompt()` on all inputs; STT handled by Twilio; system prompt constraints | ⚠️ Partial — configure Amazon Bedrock Guardrails for production |
 | Credential exposure | `.env` gitignored; no secrets in code or git history | ⚠️ Partial — migrate to AWS Secrets Manager for production |

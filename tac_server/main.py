@@ -55,12 +55,17 @@ AGENTCORE_RUNTIME_ARN = os.environ.get("SUPPORT_AGENT_RUNTIME_ARN") or exit(
     "SUPPORT_AGENT_RUNTIME_ARN not set. Run: make setup-aws"
 )
 AWS_REGION = os.environ.get("AWS_REGION", "us-east-1")
+TWILIO_AUTH_TOKEN = os.environ.get("TWILIO_AUTH_TOKEN") or exit(
+    "TWILIO_AUTH_TOKEN not set. Run: make setup-twilio"
+)
+PUBLIC_DOMAIN = os.environ.get("TWILIO_VOICE_PUBLIC_DOMAIN") or exit(
+    "TWILIO_VOICE_PUBLIC_DOMAIN not set. Run: make run-ngrok, make run-cloudfront, or make run-custom-domain"
+)
 
 tac = TAC(config=TACConfig.from_env())
 logger.info(
-    f"TAC initialized | arn={AGENTCORE_RUNTIME_ARN} region={AWS_REGION} "
-    f"phone={os.environ.get('TWILIO_PHONE_NUMBER')} "
-    f"domain={os.environ.get('TWILIO_VOICE_PUBLIC_DOMAIN')}"
+    f"AWS - TAC initialized | arn={AGENTCORE_RUNTIME_ARN} region={AWS_REGION} "
+    f"phone={os.environ.get('TWILIO_PHONE_NUMBER')} domain={PUBLIC_DOMAIN}"
 )
 
 
@@ -96,7 +101,7 @@ async def create_websocket(context: ConversationSession) -> Any:
             session_id=session_id,
         )
         ws = await websockets.connect(ws_url, extra_headers=headers)
-        logger.info(f"[{context.channel}] AgentCore WS connected: url={ws_url} session={session_id} ({(time.time() - start) * 1000:.0f}ms)")
+        logger.info(f"[{context.channel}] AgentCore WS connected: session={session_id} ({(time.time() - start) * 1000:.0f}ms)")
         return ws
     except Exception as e:
         logger.error(f"[{context.channel}] AgentCore WS failed: session={session_id} error={e}")
@@ -155,11 +160,7 @@ def invoke_agent_http(
 
     return agentcore_http_client.invoke_agent_runtime(
         agentRuntimeArn=AGENTCORE_RUNTIME_ARN,
-        # New session_id -> creates new isolated microVM with session timeout
-        # (default 15mins, max 8hrs). Reusing session_id connects to same instance
-        # of microVM until timeout expiry for persistence. Leaving empty creates
-        # new unique random session_id.
-        runtimeSessionId=session_id,
+        runtimeSessionId=session_id,  # Same session_id logic as WebSocket — see create_websocket()
         payload=json.dumps(payload_data).encode("utf-8"),
     )
 
@@ -198,7 +199,7 @@ server = TACFastAPIServer(
     messaging_channels=[connector.sms],
     config=TACServerConfig(
         welcome_greeting=WELCOME_GREETING,
-        public_domain=os.environ.get("TWILIO_VOICE_PUBLIC_DOMAIN", ""),
+        public_domain=PUBLIC_DOMAIN,
     ),
 )
 
@@ -210,12 +211,6 @@ server = TACFastAPIServer(
 # Blocks forged requests that could trigger LLM invocations or SMS sends.
 # Uses request.body() (not request.form()) to preserve body for downstream handlers.
 
-TWILIO_AUTH_TOKEN = os.environ.get("TWILIO_AUTH_TOKEN") or exit(
-    "TWILIO_AUTH_TOKEN not set. Run: make setup-twilio"
-)
-PUBLIC_DOMAIN = os.environ.get("TWILIO_VOICE_PUBLIC_DOMAIN") or exit(
-    "TWILIO_VOICE_PUBLIC_DOMAIN not set. Run: make run-ngrok, make run-cloudfront, or make run-custom-domain"
-)
 VALIDATED_PATHS = {"/webhook", "/twiml", "/conversation-relay-callback"}
 _validator = RequestValidator(TWILIO_AUTH_TOKEN)
 
@@ -259,5 +254,5 @@ async def health():
 
 
 if __name__ == "__main__":
-    logger.info(f"Starting server: domain={server.config.public_domain} port={server.config.port}")
+    logger.info(f"Starting server: domain={PUBLIC_DOMAIN} port={server.config.port}")
     server.start()
