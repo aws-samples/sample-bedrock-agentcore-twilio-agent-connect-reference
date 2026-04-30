@@ -58,7 +58,7 @@ All customer personally identifiable information (PII) — phone numbers, custom
 - Customer profiles and traits (Conversation Memory)
 - Full conversation transcripts and message history (Conversation Orchestrator)
 - Sentiment analysis and post-call summaries (Conversation Intelligence)
-- Voice recordings (if enabled via ConversationRelay)
+- Voice recordings (if enabled via Conversation Relay)
 
 ## Shared Responsibility Model
 
@@ -153,7 +153,7 @@ All customer personally identifiable information (PII) — phone numbers, custom
 Trust boundaries:
 
 ```
-Caller (PSTN) <-> Twilio ConversationRelay <-> TAC Server (ECS) <-> Bedrock AgentCore Runtime (microVM)
+Caller (PSTN) <-> Twilio Conversation Relay <-> TAC Server (ECS) <-> Bedrock AgentCore Runtime (microVM)
                                                     |
                                               DynamoDB (synthetic data only)
 ```

@@ -20,7 +20,7 @@
 ## AI Security Controls
 
 - **Input validation**: Message length limits (10,000 characters) enforced in `tac_server/main.py` for both WebSocket (`build_websocket_payload`) and HTTP (`invoke_agent_http`) invocation paths. Profile ID format validation (alphanumeric, max 100 characters) on dashboard endpoints in `dashboard/app.py`.
-- **Prompt injection mitigation**: System prompts in `agents/support_agent/prompts.py` constrain agent behavior to specific tools and data sources. Twilio ConversationRelay handles speech-to-text — users cannot inject arbitrary text directly into the agent prompt.
+- **Prompt injection mitigation**: System prompts in `agents/support_agent/prompts.py` constrain agent behavior to specific tools and data sources. Twilio Conversation Relay handles speech-to-text — users cannot inject arbitrary text directly into the agent prompt.
 - **Output filtering**: For production deployments, Amazon Bedrock Guardrails must be configured before exposing the agent to real customers. Configure content filters for harmful content, PII detection to prevent data leakage, and prompt attack filters to mitigate injection attempts. This reference architecture does not configure Guardrails by default.
 - **Session isolation**: Each voice call creates a new Amazon Bedrock AgentCore Runtime session with a unique session ID. Session data is ephemeral with a 15-minute idle timeout. No session data persists between calls.
 
@@ -53,7 +53,7 @@
 ## Bias and Fairness
 
 - **Demo application**: This is a reference architecture for developer education, not a production deployment. Bias and fairness testing is recommended before any production use.
-- **Voice recognition**: Handled by Twilio ConversationRelay (STT/TTS), not by this application. Twilio's speech services handle accent and dialect diversity. See Twilio documentation for their speech recognition accuracy across demographics.
+- **Voice recognition**: Handled by Twilio Conversation Relay (STT/TTS), not by this application. Twilio's speech services handle accent and dialect diversity. See Twilio documentation for their speech recognition accuracy across demographics.
 - **Loyalty tier handling**: The demo seed data includes Platinum, Gold, and Guest loyalty tiers. The agent system prompt does not differentiate service quality based on tier — it provides the same level of service to all callers. Tier information is displayed for demo purposes only.
 - **For production**: Conduct bias testing across diverse customer demographics (age, accent, language proficiency). Monitor agent response patterns across different caller segments. Implement fairness metrics and review quarterly.
 

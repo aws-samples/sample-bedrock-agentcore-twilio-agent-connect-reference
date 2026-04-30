@@ -100,7 +100,7 @@ graph TB
 | Conversation Orchestrator | Conversation lifecycle management — links Memory + CI | Twilio |
 | Conversation Memory | Customer memory — observations and summaries persisted across calls | Twilio |
 | Conversation Intelligence | Real-time sentiment analysis, post-call summaries | Twilio |
-| ConversationRelay | WebSocket bridge — STT/TTS, voice streaming, interrupt handling | Twilio |
+| Conversation Relay | WebSocket bridge — STT/TTS, voice streaming, interrupt handling | Twilio |
 | Amazon Bedrock AgentCore Runtime | Fully managed agent hosting with microVM isolation | AWS |
 | Bedrock AgentCore CLI | Project creation, agent deployment, local development | AWS |
 | Strands Agents SDK | Python agent framework with tool use and streaming | AWS |
@@ -112,7 +112,7 @@ graph TB
 sequenceDiagram
     box #FEF2F3 Twilio
         participant C as Caller
-        participant CR as ConversationRelay
+        participant CR as Conversation Relay
         participant CO as Conversation<br/>Orchestrator
         participant CM as Conversation<br/>Memory
     end
@@ -127,7 +127,7 @@ sequenceDiagram
 
     C->>CR: Phone call (PSTN)
     CR->>TAC: POST /twiml
-    TAC-->>CR: TwiML (ConversationRelay config)
+    TAC-->>CR: TwiML (Conversation Relay config)
     CR->>TAC: WebSocket /ws (bidirectional)
 
     TAC->>CO: Create conversation

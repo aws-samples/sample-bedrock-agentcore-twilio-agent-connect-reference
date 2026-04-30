@@ -2,7 +2,7 @@
 
 ## Project Overview
 
-Reference architecture for building Agentic AI voice applications using Twilio Agent Connect (TAC) and Amazon Bedrock AgentCore. Demonstrates production-grade WebSocket-based streaming, Twilio Conversation Memory, Conversation Orchestrator, Conversation Intelligence, and ConversationRelay integrated with Strands agents deployed via Bedrock AgentCore CLI.
+Reference architecture for building Agentic AI voice applications using Twilio Agent Connect (TAC) and Amazon Bedrock AgentCore. Demonstrates production-grade WebSocket-based streaming, Twilio Conversation Memory, Conversation Orchestrator, Conversation Intelligence, and Conversation Relay integrated with Strands agents deployed via Bedrock AgentCore CLI.
 
 Demo application: SkyOwl Airlines with a Strands agent — `support_agent` (customer service agent for voice and SMS).
 
@@ -24,7 +24,7 @@ twilio-tac-agentcore-reference/
 │
 ├── tac_server/                    TAC server (dual-runtime: WebSocket + HTTP)
 │   ├── main.py                    Server entrypoint (6 sections, ~250 lines)
-│   ├── cr_config.py               ConversationRelay configuration
+│   ├── cr_config.py               Conversation Relay configuration
 │   └── Dockerfile                 Multi-stage build (wheels approach for private TAC SDK)
 │
 ├── dashboard/                     Demo dashboard (FastAPI)
@@ -214,7 +214,7 @@ Deployed as a separate ECS service behind the same ALB, routed via `/dashboard*`
 - Conversation Memory API: https://www.twilio.com/docs/api/memory/v1
 - Conversation Orchestrator API: https://www.twilio.com/docs/api/conversations/v2
 - Conversation Intelligence API: https://www.twilio.com/docs/api/intelligence/v3
-- ConversationRelay: https://www.twilio.com/docs/voice/twiml/connect/conversationrelay
+- Conversation Relay: https://www.twilio.com/docs/voice/twiml/connect/conversationrelay
 
 ## License
 

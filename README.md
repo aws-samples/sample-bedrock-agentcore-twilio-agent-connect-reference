@@ -6,6 +6,14 @@
 
 ## Architecture
 
+Hello World agents are simple. Building low-latency, production-scale, customer-facing agents is hard. Twilio makes building omni-channel conversational agents easy — the AWS-TAC connector SDK provides a unified way to interact with multiple communication channels, protocol handling, STT/TTS choices via Conversation Relay with interrupt handling, and user traits via Conversation Memory. [Amazon Bedrock AgentCore](https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/) is a fully managed agentic platform for building, deploying, and operating agents securely at scale with no infrastructure management needed — enterprise-grade security, observability, dynamic scaling, monitoring, policy guardrails, and gateway tools via Lambda or MCP, with any framework and model.
+
+This repository shows integration patterns for Twilio + AWS: customer memory handling, deploying agents on managed Amazon Bedrock AgentCore, use of the Bedrock AgentCore CLI, local and gateway tool use, CDK stacks for all AWS resources, and documented architectural decisions that developers can reason through in code.
+
+For detailed call flow and infrastructure diagrams, see [docs/architecture.md](docs/architecture.md).
+
+For detailed agent architectural and design decisions, see [agents/README.md](agents/README.md).
+
 ```mermaid
 graph TB
     classDef twilio fill:#FFF,stroke:#F22F46,stroke-width:2px,color:#121C2D,font-size:14px
@@ -92,14 +100,6 @@ graph TB
     linkStyle default stroke:#333,stroke-width:2px
 ```
 
-Hello World agents are simple. Building low-latency, production-scale, customer-facing agents is hard. Twilio makes building omni-channel conversational agents easy — the AWS-TAC connector SDK provides a unified way to interact with multiple communication channels, protocol handling, STT/TTS choices via ConversationRelay with interrupt handling, and user traits via Conversation Memory. [Amazon Bedrock AgentCore](https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/) is a fully managed agentic platform for building, deploying, and operating agents securely at scale with no infrastructure management needed — enterprise-grade security, observability, dynamic scaling, monitoring, policy guardrails, and gateway tools via Lambda or MCP, with any framework and model.
-
-This repository shows integration patterns for Twilio + AWS: customer memory handling, deploying agents on managed Amazon Bedrock AgentCore, use of the Bedrock AgentCore CLI, local and gateway tool use, CDK stacks for all AWS resources, and documented architectural decisions that developers can reason through in code.
-
-For detailed call flow and infrastructure diagrams, see [docs/architecture.md](docs/architecture.md).
-
-For detailed agent architectural and design decisions, see [agents/README.md](agents/README.md).
-
 ## ⚠️ Security & Production Readiness
 
 This is a reference architecture demonstrating production-staged integration patterns and recommendations, however it is not a production-ready infrastructure with guardrails. Security controls are implemented for the demo environment (IAM least privilege, encryption at rest and in transit, container hardening, input validation, XSS protection, WAF rate-limiting). All publicly-accessible endpoints are protected: inbound Twilio webhooks (`/twiml`, `/webhook`, `/conversation-relay-callback`) require valid `X-Twilio-Signature` HMAC — forged requests are rejected with 403 before any LLM invocation occurs. The dashboard requires HTTP Basic Auth (set `DASHBOARD_PASSWORD` in `.env`, falls back to `TWILIO_API_KEY`). AWS WAF rate limiting (200 requests per 5 minutes per IP) is enforced on both CloudFront and ALB to prevent volumetric attacks.
@@ -112,7 +112,7 @@ For production deployments: restrict WAF source IPs to Twilio's published IP ran
 |---|-----------|-------------|
 | 1 | **Twilio + AWS Integration Patterns** | - Blueprint architecture with Twilio AWS-TAC connector SDK and Amazon Bedrock AgentCore.<br>- Usable as a starting point for building omni-channel agents with memory implementation.<br>- Demonstrates WebSocket + HTTP dual-runtime pattern, end-to-end omni-channel support with session affinity, memory prompt builder, Twilio signature validation. Same agent instance serves SMS → Voice with natural conversation continuity. |
 | 2 | **Amazon Bedrock AgentCore** | - [Bedrock AgentCore CLI](https://github.com/aws/agentcore-cli) for project creation, agent deployment, agent management locally, and CDK support. Shows suggested directory structure, how to use CLI to deploy updated agents, and check complete logs.<br>- Implements bidirectional WebSocket on Bedrock AgentCore for low-latency voice streaming architecture (<600ms TTFT with tool calls). See [agents/README.md](agents/README.md) for complete implementation details. |
-| 3 | **Twilio Agentic Products** | - Uses Conversation Orchestration, Conversation Memory, Conversation Intelligence, and ConversationRelay.<br>- Shows recommended integration patterns for smoother integration with Amazon Bedrock AgentCore. See [docs/architecture.md](docs/architecture.md). |
+| 3 | **Twilio Agentic Products** | - Uses Conversation Orchestration, Conversation Memory, Conversation Intelligence, and Conversation Relay.<br>- Shows recommended integration patterns for smoother integration with Amazon Bedrock AgentCore. See [docs/architecture.md](docs/architecture.md). |
 | 4 | **Purpose-Built Agent** | - [Strands Agents SDK](https://github.com/strands-agents/sdk-python) — open-source, feature-rich agent framework. Model provider agnostic (Amazon Bedrock, OpenAI, Anthropic, etc). [Strands Tools](https://strandsagents.com/docs/user-guide/concepts/tools/custom-tools/) — local tools with @tool decorator (lookup_reservation, lookup_available_seats, change_seat).<br>- [AgentCore Gateway](https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/gateway-core-concepts.html) — governed Lambda tool calls via MCP (check_refund_eligibility).<br>- [AgentCore Observability](https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/observability.html) — built-in logs, traces, and GenAI Dashboard. |
 | 5 | **Demo Dashboard** | - Real-time conversation monitoring with CloudWatch log streaming for ECS and AgentCore.<br>- Twilio Memory, Intelligence, and Orchestration data explorer per profile.<br>- QR code for instant SMS demo, cross-channel flow guidance. |
 | 6 | **CDK-First Infrastructure** | - Setup environment, Bedrock AgentCore components, DynamoDB, Lambda with CDK stacks.<br>- Three development flows (ngrok, CloudFront, custom domain), each with complete CDK.<br>- AgentCore CLI deploys and updates agents with CDK. All Twilio configuration via new APIs.<br>- Deploy or destroy with a single command. |
@@ -206,7 +206,7 @@ LICENSE                     MIT-0
 - [Strands Agents SDK](https://github.com/strands-agents/sdk-python)
 - [Twilio Agent Connect SDK](https://github.com/twilio/twilio-agent-connect-python) (private beta)
 - [Twilio AWS-TAC Connector SDK](https://github.com/twilio/aws-twilio-agent-connect-python) (private beta)
-- [Twilio ConversationRelay](https://www.twilio.com/docs/voice/twiml/connect/conversationrelay)
+- [Twilio Conversation Relay](https://www.twilio.com/docs/voice/twiml/connect/conversationrelay)
 - [SECURITY.md](SECURITY.md) | [COMPLIANCE.md](COMPLIANCE.md) | [docs/architecture.md](docs/architecture.md)
 
 ## License
