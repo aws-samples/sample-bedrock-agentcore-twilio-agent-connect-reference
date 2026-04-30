@@ -7,36 +7,44 @@
 ## Architecture
 
 ```mermaid
-graph LR
-    classDef twilio fill:#FFF,stroke:#F22F46,stroke-width:2px,color:#121C2D
-    classDef aws fill:#FFF,stroke:#FF9900,stroke-width:2px,color:#121C2D
-    classDef awsSub fill:#FFF,stroke:#FF9900,stroke-width:1.5px,color:#606B85,stroke-dasharray:4 2
-    classDef caller fill:#F5F5F5,stroke:#8891AA,stroke-width:1.5px,color:#121C2D
+graph TB
+    classDef twilio fill:#FFF,stroke:#F22F46,stroke-width:2px,color:#121C2D,font-size:14px
+    classDef aws fill:#FFF,stroke:#FF9900,stroke-width:2px,color:#121C2D,font-size:14px
+    classDef awsSub fill:#FFF,stroke:#FF9900,stroke-width:1.5px,color:#606B85,stroke-dasharray:4 2,font-size:14px
+    classDef caller fill:#F5F5F5,stroke:#8891AA,stroke-width:1.5px,color:#121C2D,font-size:14px
 
-    Caller((Caller<br/>Voice / SMS)):::caller
+    Caller((User<br/>Voice / SMS)):::caller
 
     subgraph TwilioRegion[" Twilio "]
         direction TB
-        CR[ConversationRelay<br/>STT / TTS]:::twilio
-        CO[Conversation Orchestrator]:::twilio
-        CM[Conversation Memory]:::twilio
-        CI[Conversation Intelligence]:::twilio
+        CR[Conversation Relay<br/>STT / TTS]:::twilio
+        subgraph TwilioOrch[" "]
+            direction LR
+            CO[Conversation Orchestrator]:::twilio
+            CI[Conversation Intelligence]:::twilio
+        end
+        subgraph TwilioMem[" "]
+            CM[Conversation Memory]:::twilio
+        end
     end
 
     subgraph AWSRegion[" AWS "]
         direction TB
-
         subgraph Endpoint["Public Endpoint Domain"]
-            direction LR
-            CFD["Amazon CloudFront<br/>make run-cloudfront"]:::aws
-            R53["Amazon Route 53 + ACM<br/>make run-custom-domain"]:::aws
-            NGR["ngrok + Local TAC Server<br/>make run-ngrok"]:::aws
+            direction TB
+            subgraph EndpointNodes[" "]
+                direction LR
+                CFD["Amazon CloudFront<br/>make run-cloudfront"]:::aws
+                R53["Amazon Route 53 + ACM<br/>make run-custom-domain"]:::aws
+                NGR["ngrok + Local TAC Server<br/>make run-ngrok"]:::aws
+            end
+            ALB[Application Load Balancer]:::aws
         end
 
-        subgraph Server["Amazon ECS on Fargate"]
+        subgraph ECS["Amazon ECS on Fargate"]
             direction LR
-            ALB[Application Load Balancer]:::aws
-            TAC[TAC Server<br/>AWS-TAC Connector]:::aws
+            TAC[TAC Server — ECS Task<br/>AWS-TAC Connector]:::aws
+            DASH[Demo Dashboard — ECS Task]:::aws
         end
 
         subgraph AC["Amazon Bedrock AgentCore"]
@@ -46,33 +54,43 @@ graph LR
             GW[Bedrock AgentCore Gateway<br/>MCP Tools]:::awsSub
         end
 
+        LMB[AWS Lambda<br/>Gateway Tool]:::aws
         DDB[(Amazon DynamoDB)]:::aws
     end
 
-    Caller -->|Voice / SMS| CR
+    Caller -->|Voice| CR
+    Caller -->|SMS| CO
     CR -.->|WSS| CFD
     CR -.->|WSS| R53
     CR -.->|WSS| NGR
-    CFD --> ALB
     R53 --> ALB
-    ALB --> TAC
-    TAC -.->|"WSS SigV4"| RT
-    NGR -.->|"WSS SigV4"| RT
-    TAC -->|HTTPS| CO
-    TAC -->|HTTPS| CM
+    CFD --> ALB
+    NGR --> ALB
+    ALB -->|"/twiml, /ws, /webhook"| TAC
+    ALB -->|"/dashboard"| DASH
+    TAC -.->|"WSS SigV4 /ws"| RT
+    TAC -->|"HTTP /invocations"| RT
+    TAC -->|"TAC SDK API (HTTPS)"| CO
+    TAC -->|"TAC SDK API (HTTPS)"| CM
+    CO -->|"HTTPS webhook"| Endpoint
     CO -->|HTTPS| CI
     RT --> ACMEM
-    RT -.-> GW
+    RT --> GW
     RT --> DDB
+    GW --> LMB
+    LMB --> DDB
 
-    style TwilioRegion fill:#FEF2F3,stroke:#F22F46,stroke-width:1.5px,color:#F22F46
-    style AWSRegion fill:#FFF8F0,stroke:#FF9900,stroke-width:1.5px,color:#FF9900
+    style TwilioRegion fill:#FEF2F3,stroke:#F22F46,stroke-width:1.5px,color:#F22F46,font-weight:bold,font-size:16px
+    style TwilioOrch fill:transparent,stroke:none
+    style TwilioMem fill:transparent,stroke:none
+    style AWSRegion fill:#FFF8F0,stroke:#FF9900,stroke-width:1.5px,color:#FF9900,font-weight:bold,font-size:16px
     style Endpoint fill:#FFF5E6,stroke:#FF9900,stroke-width:1px,stroke-dasharray:4 2,color:#FF9900
-    style Server fill:#FFF5E6,stroke:#FF9900,stroke-width:1px,stroke-dasharray:4 2,color:#FF9900
+    style EndpointNodes fill:transparent,stroke:none
+    style ECS fill:#FFF5E6,stroke:#FF9900,stroke-width:1px,stroke-dasharray:4 2,color:#FF9900
     style AC fill:#FFF5E6,stroke:#FF9900,stroke-width:1px,stroke-dasharray:4 2,color:#FF9900
-```
 
-**Arrows:** Solid = HTTP/HTTPS | Dotted = WebSocket
+    linkStyle default stroke:#333,stroke-width:2px
+```
 
 Hello World agents are simple. Building low-latency, production-scale, customer-facing agents is hard. Twilio makes building omni-channel conversational agents easy — the AWS-TAC connector SDK provides a unified way to interact with multiple communication channels, protocol handling, STT/TTS choices via ConversationRelay with interrupt handling, and user traits via Conversation Memory. [Amazon Bedrock AgentCore](https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/) is a fully managed agentic platform for building, deploying, and operating agents securely at scale with no infrastructure management needed — enterprise-grade security, observability, dynamic scaling, monitoring, policy guardrails, and gateway tools via Lambda or MCP, with any framework and model.
 
