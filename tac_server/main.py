@@ -51,8 +51,8 @@ logging.basicConfig(
 # Configuration
 # ═══════════════════════════════════════════════════════════════════════════
 
-AGENTCORE_RUNTIME_ARN = os.environ.get("SUPPORT_AGENT_RUNTIME_ARN") or exit(
-    "SUPPORT_AGENT_RUNTIME_ARN not set. Run: make setup-aws"
+AGENTCORE_RUNTIME_ARN = os.environ.get("AGENTCORE_RUNTIME_ARN_SUPPORT_AGENT") or exit(
+    "AGENTCORE_RUNTIME_ARN_SUPPORT_AGENT not set. Run: make setup-aws"
 )
 AWS_REGION = os.environ.get("AWS_REGION", "us-east-1")
 TWILIO_AUTH_TOKEN = os.environ.get("TWILIO_AUTH_TOKEN") or exit(
@@ -69,13 +69,8 @@ logger.info(
 )
 
 
-def _sanitize_prompt(prompt: str) -> str:
-    """Example prompt validation against enterprise policy. For production, add Bedrock Guardrails."""
-    if not prompt or not isinstance(prompt, str):
-        raise ValueError("Prompt must be a non-empty string")
-    if len(prompt) > 10000:
-        raise ValueError("Prompt exceeds 10000 character limit")
-    return prompt.strip()
+# Prompt validation handled at agent boundary (agents/support_agent/main.py).
+# For enterprise content policy (PII filtering, content scanning), add validation here.
 
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -101,7 +96,7 @@ async def create_websocket(context: ConversationSession) -> Any:
             session_id=session_id,
         )
         ws = await websockets.connect(ws_url, extra_headers=headers)
-        logger.info(f"[{context.channel}] AgentCore WS connected: session={session_id} ({(time.time() - start) * 1000:.0f}ms)")
+        logger.info(f"[{context.channel}] AgentCore WS connected: domain={PUBLIC_DOMAIN} session={session_id} ({(time.time() - start) * 1000:.0f}ms)")
         return ws
     except Exception as e:
         logger.error(f"[{context.channel}] AgentCore WS failed: session={session_id} error={e}")
@@ -119,9 +114,8 @@ def build_websocket_payload(
     memory_context: str | None,
 ) -> dict[str, Any]:
     """Build WebSocket payload: {type, voicePrompt, channel, memoryContext}."""
-    user_message = _sanitize_prompt(user_message)
     session_id = context.profile_id or context.conversation_id
-    logger.info(f"[{context.channel}] WS: session={session_id} msg={len(user_message)} mem={len(memory_context or '')}")
+    logger.info(f"[{context.channel}] WS: domain={PUBLIC_DOMAIN} session={session_id} msg={len(user_message)} mem={len(memory_context or '')}")
 
     payload: dict[str, Any] = {
         "type": "prompt",
@@ -146,7 +140,6 @@ def invoke_agent_http(
     memory_context: str | None,
 ) -> Any:
     """HTTP invocation via boto3 invoke_agent_runtime. Hits {runtime}/invocations endpoint."""
-    user_message = _sanitize_prompt(user_message)
     session_id = context.profile_id or context.conversation_id
 
     payload_data: dict[str, Any] = {
@@ -156,7 +149,7 @@ def invoke_agent_http(
     if memory_context:
         payload_data["memoryContext"] = memory_context
 
-    logger.info(f"[{context.channel}] HTTP: session={session_id} msg={len(user_message)} mem={len(memory_context or '')}")
+    logger.info(f"[{context.channel}] HTTP: domain={PUBLIC_DOMAIN} session={session_id} msg={len(user_message)} mem={len(memory_context or '')}")
 
     return agentcore_http_client.invoke_agent_runtime(
         agentRuntimeArn=AGENTCORE_RUNTIME_ARN,
@@ -202,6 +195,7 @@ server = TACFastAPIServer(
         public_domain=PUBLIC_DOMAIN,
     ),
 )
+logger.info(f"ConversationRelay WebSocket URL: wss://{PUBLIC_DOMAIN}/ws")
 
 
 # ═══════════════════════════════════════════════════════════════════════════
