@@ -25,6 +25,7 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 # Copy dashboard code as a Python package
 COPY __init__.py __main__.py app.py templates.py ./dashboard/
+COPY aws-tac-architecture.png ./dashboard/
 
 EXPOSE 8899
 

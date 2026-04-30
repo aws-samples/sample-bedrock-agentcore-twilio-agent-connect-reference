@@ -15,343 +15,31 @@ No build step, no npm, no external dependencies.
 
 _ARCH_CSS = """
 /* ── Architecture Diagram ────────────────────────────── */
-.arch-container { max-width: 1250px; margin: 0 auto; }
-.arch-controls {
-    display: flex; align-items: center; justify-content: center;
-    gap: 12px; margin-bottom: 12px; padding: 10px 16px;
-    background: var(--twilio-white); border-radius: 8px;
-    border: 1px solid var(--twilio-grey-100);
-}
-.arch-btn {
-    background: var(--twilio-white); border: 1px solid var(--twilio-grey-200);
-    border-radius: 6px; padding: 5px 12px; font-size: 12px;
-    font-family: var(--font-family); cursor: pointer; color: var(--twilio-navy);
-    transition: all 0.15s;
-}
-.arch-btn:hover { border-color: var(--twilio-red); color: var(--twilio-red); }
-.arch-btn.playing { background: var(--twilio-red); color: white; border-color: var(--twilio-red); }
-.arch-step-dots { display: flex; gap: 5px; }
-.arch-step-dot {
-    width: 8px; height: 8px; border-radius: 50%; background: var(--twilio-grey-200);
-    cursor: pointer; transition: all 0.2s;
-}
-.arch-step-dot.active { background: var(--twilio-red); transform: scale(1.3); }
-.arch-svg {
-    width: 100%; height: auto; border-radius: 12px;
-    border: 1px solid var(--twilio-grey-100); background: #FAFAFA;
-}
-.arch-node rect { rx: 8; ry: 8; }
-.arch-node.microvm { opacity: 0.3; transition: opacity 0.5s; }
-.arch-node.microvm.lit { opacity: 1; }
-.arch-arrow { transition: opacity 0.4s; }
-.arch-arrow.dim { opacity: 0.4; }
-.arch-arrow.lit { opacity: 1; }
-.arch-arrow.dashed { stroke-dasharray: 5 3; }
-.arch-arrow-label { transition: opacity 0.3s; font-family: 'Inter', sans-serif; }
-.arch-arrow-label.dim { opacity: 0.4; font-size: 7px; }
-.arch-arrow-label.lit { opacity: 1; font-weight: 600; font-size: 8px; }
-.arch-dot { display: none; }
-.arch-dot.flowing { display: block; }
+.arch-container { max-width: 1200px; margin: 0 auto; text-align: center; padding: 20px; }
+.arch-container img { max-width: 100%; height: auto; border-radius: 8px; border: 1px solid var(--twilio-grey-100); }
+.arch-title { font-size: 14px; font-weight: 600; color: var(--twilio-navy); margin-bottom: 12px; }
 """
 
 _ARCH_HTML = """
 <div class="tab-content" id="tab-arch">
   <div class="arch-container">
-    <!-- Controls (top) -->
-    <div class="arch-controls">
-      <button class="arch-btn" onclick="archPrev()">&#9664; Prev</button>
-      <button class="arch-btn playing" id="archPlayBtn" onclick="archTogglePlay()">&#9208; Pause</button>
-      <button class="arch-btn" onclick="archNext()">Next &#9654;</button>
-      <div class="arch-step-dots" id="archDots"></div>
-      <span class="arch-step-label" id="archStepLabel">SkyOwl Airlines &#8212; Voice Call Architecture</span>
-    </div>
-
-    <!-- SVG Diagram -->
-    <svg viewBox="0 0 1100 440" class="arch-svg" xmlns="http://www.w3.org/2000/svg">
-      <defs>
-        <marker id="ah-dim" viewBox="0 0 8 6" refX="7" refY="3" markerWidth="7" markerHeight="5" orient="auto"><path d="M0,0 L8,3 L0,6" fill="#D8D8E0"/></marker>
-        <marker id="ah-grey" viewBox="0 0 8 6" refX="7" refY="3" markerWidth="7" markerHeight="5" orient="auto"><path d="M0,0 L8,3 L0,6" fill="#8891AA"/></marker>
-        <marker id="ah-red" viewBox="0 0 8 6" refX="7" refY="3" markerWidth="7" markerHeight="5" orient="auto"><path d="M0,0 L8,3 L0,6" fill="#F22F46"/></marker>
-        <marker id="ah-blue" viewBox="0 0 8 6" refX="7" refY="3" markerWidth="7" markerHeight="5" orient="auto"><path d="M0,0 L8,3 L0,6" fill="#4A90D9"/></marker>
-        <marker id="ah-orange" viewBox="0 0 8 6" refX="7" refY="3" markerWidth="7" markerHeight="5" orient="auto"><path d="M0,0 L8,3 L0,6" fill="#FF9900"/></marker>
-        <!-- Reverse markers (for marker-start on bidirectional arrows) -->
-        <marker id="as-red" viewBox="0 0 8 6" refX="1" refY="3" markerWidth="7" markerHeight="5" orient="auto"><path d="M8,0 L0,3 L8,6" fill="#F22F46"/></marker>
-        <marker id="as-blue" viewBox="0 0 8 6" refX="1" refY="3" markerWidth="7" markerHeight="5" orient="auto"><path d="M8,0 L0,3 L8,6" fill="#4A90D9"/></marker>
-        <marker id="as-orange" viewBox="0 0 8 6" refX="1" refY="3" markerWidth="7" markerHeight="5" orient="auto"><path d="M8,0 L0,3 L8,6" fill="#FF9900"/></marker>
-      </defs>
-
-      <!-- ═══ ZONE BACKGROUNDS (no overlap) ═══ -->
-      <!-- Twilio zone: x=130 to x=445 -->
-      <rect x="130" y="10" width="315" height="420" rx="12" fill="rgba(242,47,70,0.025)" stroke="#F22F46" stroke-opacity="0.15" stroke-width="1"/>
-      <svg x="140" y="16" width="14" height="14" viewBox="0 0 20 20"><path fill="#F22F46" d="M10 0C4.477 0 0 4.477 0 10s4.477 10 10 10 10-4.477 10-10A10 10 0 0010 0zm0 17.333a7.333 7.333 0 110-14.666 7.333 7.333 0 010 14.666zm4.533-9.8a2.067 2.067 0 11-2.066-2.066 2.08 2.08 0 012.066 2.066zm0 4.934a2.067 2.067 0 11-2.066-2.067 2.08 2.08 0 012.066 2.067zm-4.933 0A2.067 2.067 0 117.533 10.4 2.08 2.08 0 019.6 12.467zm0-4.934a2.067 2.067 0 11-2.067-2.066A2.08 2.08 0 019.6 7.533z"/></svg>
-      <text x="158" y="27" font-size="10" fill="#F22F46" font-weight="600" font-family="Inter,sans-serif">Twilio</text>
-
-      <!-- AWS zone: x=455 to x=1080 -->
-      <rect x="455" y="10" width="625" height="420" rx="12" fill="rgba(255,153,0,0.025)" stroke="#FF9900" stroke-opacity="0.15" stroke-width="1"/>
-      <text x="472" y="27" font-size="10" fill="#FF9900" font-weight="600" font-family="Inter,sans-serif">AWS</text>
-
-      <!-- ═══ ROW 1 — MAIN FLOW (y=60, h=65) ═══ -->
-
-      <!-- Caller -->
-      <g class="arch-node" id="node-caller">
-        <rect x="25" y="58" width="75" height="75" fill="white" stroke="#CACDD8" stroke-width="1.5"/>
-        <svg x="33" y="65" width="40" height="40" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
-          <path fill="#606B85" d="M9 15.5a1 1 0 102 0 1 1 0 00-2 0z"/>
-          <path fill="#606B85" fill-rule="evenodd" d="M5 4.5A2.5 2.5 0 017.5 2h5A2.5 2.5 0 0115 4.5v11a2.5 2.5 0 01-2.5 2.5h-5A2.5 2.5 0 015 15.5v-11zm9 0V13H6V4.5A1.5 1.5 0 017.5 3h5A1.5 1.5 0 0114 4.5zm0 9.5H6v1.5A1.5 1.5 0 007.5 17h5a1.5 1.5 0 001.5-1.5V14z"/>
-        </svg>
-        <text x="62" y="120" text-anchor="middle" font-size="8" fill="#8891AA" font-family="Inter,sans-serif">Caller</text>
-      </g>
-
-      <!-- Conversation Relay -->
-      <g class="arch-node" id="node-cr">
-        <rect x="150" y="62" width="140" height="65" fill="white" stroke="#F22F46" stroke-width="1.5"/>
-        <svg x="158" y="69" width="12" height="12" viewBox="0 0 20 20"><path fill="#F22F46" d="M10 0C4.477 0 0 4.477 0 10s4.477 10 10 10 10-4.477 10-10A10 10 0 0010 0zm0 17.333a7.333 7.333 0 110-14.666 7.333 7.333 0 010 14.666zm4.533-9.8a2.067 2.067 0 11-2.066-2.066 2.08 2.08 0 012.066 2.066zm0 4.934a2.067 2.067 0 11-2.066-2.067 2.08 2.08 0 012.066 2.067zm-4.933 0A2.067 2.067 0 117.533 10.4 2.08 2.08 0 019.6 12.467zm0-4.934a2.067 2.067 0 11-2.067-2.066A2.08 2.08 0 019.6 7.533z"/></svg>
-        <text x="220" y="90" text-anchor="middle" font-size="10" font-weight="600" fill="#121C2D" font-family="Inter,sans-serif">Conversation Relay</text>
-        <text x="220" y="115" text-anchor="middle" font-size="7" fill="#8891AA" font-family="Inter,sans-serif">ConversationRelay</text>
-      </g>
-
-      <!-- ECS Fargate (with Twilio icon) -->
-      <g class="arch-node" id="node-ecs">
-        <rect x="470" y="62" width="140" height="65" fill="white" stroke="#FF9900" stroke-width="1.5"/>
-        <image href="https://icon.icepanel.io/AWS/svg/Containers/Elastic-Container-Service.svg" x="478" y="69" width="14" height="14"/>
-        <text x="540" y="88" text-anchor="middle" font-size="10" font-weight="600" fill="#121C2D" font-family="Inter,sans-serif">Amazon ECS</text>
-        <svg x="510" y="100" width="9" height="9" viewBox="0 0 20 20"><path fill="#F22F46" d="M10 0C4.477 0 0 4.477 0 10s4.477 10 10 10 10-4.477 10-10A10 10 0 0010 0zm0 17.333a7.333 7.333 0 110-14.666 7.333 7.333 0 010 14.666zm4.533-9.8a2.067 2.067 0 11-2.066-2.066 2.08 2.08 0 012.066 2.066zm0 4.934a2.067 2.067 0 11-2.066-2.067 2.08 2.08 0 012.066 2.067zm-4.933 0A2.067 2.067 0 117.533 10.4 2.08 2.08 0 019.6 12.467zm0-4.934a2.067 2.067 0 11-2.067-2.066A2.08 2.08 0 019.6 7.533z"/></svg>
-        <text x="550" y="109" text-anchor="middle" font-size="7" fill="#F22F46" font-family="Inter,sans-serif">Twilio TAC SDK</text>
-      </g>
-
-      <!-- Bedrock AgentCore -->
-      <g class="arch-node" id="node-agentcore">
-        <rect x="690" y="62" width="140" height="65" fill="white" stroke="#FF9900" stroke-width="1.5"/>
-        <image href="https://raw.githubusercontent.com/mauliksoni/aws-agentcore-icons/main/agentcore.svg" x="698" y="69" width="14" height="14"/>
-        <text x="760" y="88" text-anchor="middle" font-size="10" font-weight="600" fill="#121C2D" font-family="Inter,sans-serif">Amazon Bedrock AgentCore</text>
-        <text x="760" y="115" text-anchor="middle" font-size="7" fill="#8891AA" font-family="Inter,sans-serif">Gateway</text>
-      </g>
-
-      <!-- microVM (starts dimmed) -->
-      <g class="arch-node microvm" id="node-microvm">
-        <rect x="910" y="62" width="140" height="65" fill="white" stroke="#FF9900" stroke-width="1.5" stroke-dasharray="4 2"/>
-        <text x="980" y="85" text-anchor="middle" font-size="10" font-weight="600" fill="#121C2D" font-family="Inter,sans-serif">microVM</text>
-        <text x="980" y="100" text-anchor="middle" font-size="8" fill="#606B85" font-family="Inter,sans-serif">support_agent</text>
-        <text x="980" y="118" text-anchor="middle" font-size="6.5" fill="#8891AA" font-family="Inter,sans-serif">Strands + Claude</text>
-      </g>
-
-      <!-- ═══ ROW 2 — BRANCHES (y=220, h=65) ═══ -->
-
-      <!-- Conversation Orchestrator -->
-      <g class="arch-node" id="node-co">
-        <rect x="150" y="220" width="140" height="65" fill="white" stroke="#F22F46" stroke-width="1.5"/>
-        <svg x="158" y="228" width="10" height="10" viewBox="0 0 20 20"><path fill="#F22F46" d="M10 0C4.477 0 0 4.477 0 10s4.477 10 10 10 10-4.477 10-10A10 10 0 0010 0zm0 17.333a7.333 7.333 0 110-14.666 7.333 7.333 0 010 14.666zm4.533-9.8a2.067 2.067 0 11-2.066-2.066 2.08 2.08 0 012.066 2.066zm0 4.934a2.067 2.067 0 11-2.066-2.067 2.08 2.08 0 012.066 2.067zm-4.933 0A2.067 2.067 0 117.533 10.4 2.08 2.08 0 019.6 12.467zm0-4.934a2.067 2.067 0 11-2.067-2.066A2.08 2.08 0 019.6 7.533z"/></svg>
-        <text x="220" y="250" text-anchor="middle" font-size="9" font-weight="600" fill="#121C2D" font-family="Inter,sans-serif">Conversation</text>
-        <text x="220" y="263" text-anchor="middle" font-size="9" font-weight="600" fill="#121C2D" font-family="Inter,sans-serif">Orchestrator</text>
-        <text x="220" y="278" text-anchor="middle" font-size="6.5" fill="#8891AA" font-family="Inter,sans-serif">(Orchestrator)</text>
-      </g>
-
-      <!-- Conversation Memory -->
-      <g class="arch-node" id="node-memora">
-        <rect x="300" y="220" width="140" height="65" fill="white" stroke="#F22F46" stroke-width="1.5"/>
-        <svg x="308" y="228" width="10" height="10" viewBox="0 0 20 20"><path fill="#F22F46" d="M10 0C4.477 0 0 4.477 0 10s4.477 10 10 10 10-4.477 10-10A10 10 0 0010 0zm0 17.333a7.333 7.333 0 110-14.666 7.333 7.333 0 010 14.666zm4.533-9.8a2.067 2.067 0 11-2.066-2.066 2.08 2.08 0 012.066 2.066zm0 4.934a2.067 2.067 0 11-2.066-2.067 2.08 2.08 0 012.066 2.067zm-4.933 0A2.067 2.067 0 117.533 10.4 2.08 2.08 0 019.6 12.467zm0-4.934a2.067 2.067 0 11-2.067-2.066A2.08 2.08 0 019.6 7.533z"/></svg>
-        <text x="370" y="250" text-anchor="middle" font-size="9" font-weight="600" fill="#121C2D" font-family="Inter,sans-serif">Conversation</text>
-        <text x="370" y="263" text-anchor="middle" font-size="9" font-weight="600" fill="#121C2D" font-family="Inter,sans-serif">Memory</text>
-        <text x="370" y="278" text-anchor="middle" font-size="6.5" fill="#8891AA" font-family="Inter,sans-serif">(Memory)</text>
-      </g>
-
-      <!-- Bedrock AgentCore Memory -->
-      <g class="arch-node" id="node-acmemory">
-        <rect x="690" y="220" width="140" height="65" fill="white" stroke="#FF9900" stroke-width="1.5"/>
-        <image href="https://raw.githubusercontent.com/mauliksoni/aws-agentcore-icons/main/agentcore.svg" x="698" y="228" width="12" height="12"/>
-        <text x="760" y="250" text-anchor="middle" font-size="9" font-weight="600" fill="#121C2D" font-family="Inter,sans-serif">Bedrock AgentCore Memory</text>
-        <text x="760" y="278" text-anchor="middle" font-size="6.5" fill="#8891AA" font-family="Inter,sans-serif">(STM / LTM)</text>
-      </g>
-
-      <!-- DynamoDB (under microVM) -->
-      <g class="arch-node" id="node-dynamo">
-        <rect x="910" y="220" width="140" height="65" fill="white" stroke="#FF9900" stroke-width="1.5"/>
-        <image href="https://icon.icepanel.io/AWS/svg/Database/DynamoDB.svg" x="918" y="228" width="12" height="12"/>
-        <text x="980" y="250" text-anchor="middle" font-size="9" font-weight="600" fill="#121C2D" font-family="Inter,sans-serif">Amazon DynamoDB</text>
-        <text x="980" y="278" text-anchor="middle" font-size="6.5" fill="#8891AA" font-family="Inter,sans-serif">(Tool Calls)</text>
-      </g>
-
-      <!-- ═══ ROW 3 — CI (y=340, h=65) ═══ -->
-
-      <!-- Conversation Intelligence -->
-      <g class="arch-node" id="node-ci">
-        <rect x="150" y="340" width="140" height="65" fill="white" stroke="#F22F46" stroke-width="1.5"/>
-        <svg x="158" y="348" width="10" height="10" viewBox="0 0 20 20"><path fill="#F22F46" d="M10 0C4.477 0 0 4.477 0 10s4.477 10 10 10 10-4.477 10-10A10 10 0 0010 0zm0 17.333a7.333 7.333 0 110-14.666 7.333 7.333 0 010 14.666zm4.533-9.8a2.067 2.067 0 11-2.066-2.066 2.08 2.08 0 012.066 2.066zm0 4.934a2.067 2.067 0 11-2.066-2.067 2.08 2.08 0 012.066 2.067zm-4.933 0A2.067 2.067 0 117.533 10.4 2.08 2.08 0 019.6 12.467zm0-4.934a2.067 2.067 0 11-2.067-2.066A2.08 2.08 0 019.6 7.533z"/></svg>
-        <text x="220" y="371" text-anchor="middle" font-size="9" font-weight="600" fill="#121C2D" font-family="Inter,sans-serif">Conversation</text>
-        <text x="220" y="384" text-anchor="middle" font-size="9" font-weight="600" fill="#121C2D" font-family="Inter,sans-serif">Intelligence</text>
-        <text x="220" y="398" text-anchor="middle" font-size="6.5" fill="#8891AA" font-family="Inter,sans-serif">(Sentiment + Summary)</text>
-      </g>
-
-      <!-- ═══ ALL ARROWS (start dim, light up per step) ═══ -->
-
-      <!-- Row 1: Caller → CR -->
-      <line class="arch-arrow dim" id="arr-caller-cr" x1="100" y1="95" x2="148" y2="95" stroke="#8891AA" stroke-width="2" marker-end="url(#ah-grey)"/>
-      <text class="arch-arrow-label dim" id="lbl-caller-cr" x="124" y="88" text-anchor="middle" font-size="6.5" fill="#8891AA">Voice PSTN</text>
-
-      <!-- Row 1: CR ↔ ECS (single bidirectional arrow) -->
-      <line class="arch-arrow dim" id="arr-cr-ecs-fwd" x1="290" y1="95" x2="468" y2="95" stroke="#4A90D9" stroke-width="2" marker-start="url(#as-blue)" marker-end="url(#ah-blue)"/>
-      <text class="arch-arrow-label dim" id="lbl-cr-ecs-fwd" x="379" y="87" text-anchor="middle" font-size="6.5" fill="#4A90D9">POST /twiml &#x2192; WSS /ws</text>
-      <text class="arch-arrow-label dim" id="lbl-ecs-cr-ret" x="379" y="107" text-anchor="middle" font-size="6.5" fill="#4A90D9">TwiML &#x2190; Token stream</text>
-
-      <!-- Row 1: ECS ↔ Bedrock AgentCore (single bidirectional arrow) -->
-      <line class="arch-arrow dim" id="arr-ecs-ac-fwd" x1="610" y1="95" x2="688" y2="95" stroke="#FF9900" stroke-width="2" marker-start="url(#as-orange)" marker-end="url(#ah-orange)"/>
-      <text class="arch-arrow-label dim" id="lbl-ecs-ac-fwd" x="649" y="87" text-anchor="middle" font-size="6.5" fill="#FF9900">WSS presigned</text>
-      <text class="arch-arrow-label dim" id="lbl-ac-ecs-ret" x="649" y="107" text-anchor="middle" font-size="6.5" fill="#FF9900">Token stream</text>
-
-      <!-- Row 1: Bedrock AgentCore → microVM -->
-      <line class="arch-arrow dim" id="arr-ac-vm" x1="830" y1="95" x2="908" y2="95" stroke="#FF9900" stroke-width="2" marker-end="url(#ah-orange)"/>
-      <text class="arch-arrow-label dim" id="lbl-ac-vm" x="869" y="77" text-anchor="middle" font-size="6" fill="#FF9900">New microVM each</text>
-      <text class="arch-arrow-label dim" id="lbl-ac-vm2" x="869" y="85" text-anchor="middle" font-size="6" fill="#FF9900">session_id (profile_id)</text>
-
-      <!-- Row 1→2: ECS ↔ CO (single bidirectional diagonal) -->
-      <line class="arch-arrow dim" id="arr-ecs-co-fwd" x1="480" y1="127" x2="280" y2="218" stroke="#F22F46" stroke-width="2" marker-start="url(#as-red)" marker-end="url(#ah-red)"/>
-      <text class="arch-arrow-label dim" id="lbl-ecs-co-fwd" x="350" y="155" text-anchor="middle" font-size="6.5" fill="#F22F46">HTTPS: create conv</text>
-      <text class="arch-arrow-label dim" id="lbl-co-ecs-ret" x="370" y="168" text-anchor="middle" font-size="6.5" fill="#F22F46">profile_id + conv_id</text>
-
-      <!-- Row 1→2: ECS ↔ CM (single bidirectional diagonal) -->
-      <line class="arch-arrow dim" id="arr-ecs-cm-fwd" x1="540" y1="127" x2="410" y2="218" stroke="#F22F46" stroke-width="2" marker-start="url(#as-red)" marker-end="url(#ah-red)"/>
-      <text class="arch-arrow-label dim" id="lbl-ecs-cm-fwd" x="505" y="185" text-anchor="middle" font-size="6.5" fill="#F22F46">HTTPS: Recall</text>
-      <text class="arch-arrow-label dim" id="lbl-cm-ecs-ret" x="490" y="198" text-anchor="middle" font-size="6.5" fill="#F22F46">memory_response</text>
-
-      <!-- Row 1→2: microVM → Bedrock AgentCore Memory (diagonal down-left) -->
-      <line class="arch-arrow dim" id="arr-vm-mem" x1="950" y1="127" x2="790" y2="218" stroke="#FF9900" stroke-width="2" marker-end="url(#ah-orange)"/>
-      <text class="arch-arrow-label dim" id="lbl-vm-mem" x="885" y="168" text-anchor="middle" font-size="6.5" fill="#FF9900">Session load</text>
-
-      <!-- Row 1→2: microVM → DynamoDB (straight down) -->
-      <line class="arch-arrow dim" id="arr-vm-ddb" x1="980" y1="127" x2="980" y2="218" stroke="#FF9900" stroke-width="2" marker-end="url(#ah-orange)"/>
-      <text class="arch-arrow-label dim" id="lbl-vm-ddb" x="1000" y="175" text-anchor="start" font-size="6.5" fill="#FF9900">Tool calls</text>
-
-      <!-- Row 2→3: CO → CI (down) -->
-      <line class="arch-arrow dim" id="arr-co-ci" x1="220" y1="285" x2="220" y2="338" stroke="#F22F46" stroke-width="2" marker-end="url(#ah-red)"/>
-      <text class="arch-arrow-label dim" id="lbl-co-ci" x="205" y="318" text-anchor="end" font-size="6.5" fill="#F22F46">Post-call</text>
-
-      <!-- Row 2: CO → CM (internal, dashed, horizontal) -->
-      <line class="arch-arrow dim dashed" id="arr-co-cm" x1="290" y1="252" x2="298" y2="252" stroke="#F22F46" stroke-width="1.5" marker-end="url(#ah-red)"/>
-      <text class="arch-arrow-label dim" id="lbl-co-cm" x="295" y="243" text-anchor="middle" font-size="5.5" fill="#F22F46">Post-call:</text>
-      <text class="arch-arrow-label dim" id="lbl-co-cm2" x="295" y="265" text-anchor="middle" font-size="5.5" fill="#F22F46">memory extract</text>
-
-      <!-- ═══ DATA FLOW DOTS ═══ -->
-      <circle class="arch-dot" id="dot-fwd1" r="3.5" fill="#4A90D9"><animateMotion dur="1.2s" repeatCount="indefinite" path="M290,92 L468,92"/></circle>
-      <circle class="arch-dot" id="dot-fwd2" r="3.5" fill="#4A90D9"><animateMotion dur="1.2s" repeatCount="indefinite" path="M290,92 L468,92" begin="0.4s"/></circle>
-      <circle class="arch-dot" id="dot-fwd3" r="3.5" fill="#FF9900"><animateMotion dur="0.6s" repeatCount="indefinite" path="M610,92 L688,92"/></circle>
-      <circle class="arch-dot" id="dot-ret1" r="3.5" fill="#0A7B3E"><animateMotion dur="0.8s" repeatCount="indefinite" path="M688,98 L610,98"/></circle>
-      <circle class="arch-dot" id="dot-ret2" r="3.5" fill="#0A7B3E"><animateMotion dur="0.8s" repeatCount="indefinite" path="M688,98 L610,98" begin="0.27s"/></circle>
-      <circle class="arch-dot" id="dot-ret3" r="3.5" fill="#0A7B3E"><animateMotion dur="1.2s" repeatCount="indefinite" path="M468,98 L290,98"/></circle>
-      <circle class="arch-dot" id="dot-ret4" r="3.5" fill="#0A7B3E"><animateMotion dur="1.2s" repeatCount="indefinite" path="M468,98 L290,98" begin="0.4s"/></circle>
-
-      <!-- Step label moved to controls bar above -->
-    </svg>
+    <div class="arch-title">AWS-TAC Architecture</div>
+    <img src="data:image/png;base64,{arch_image_b64}" alt="AWS-TAC Architecture" />
   </div>
 </div>
 """
 
-_ARCH_JS = """
-// ── Architecture Animation ────────────────────────────────
-var ARROW_COLORS = {
-    'caller-cr': '#8891AA',
-    'cr-ecs-fwd': '#4A90D9', 'ecs-cr-ret': '#4A90D9',
-    'ecs-ac-fwd': '#FF9900', 'ac-ecs-ret': '#FF9900',
-    'ac-vm': '#FF9900',
-    'ecs-co-fwd': '#F22F46', 'co-ecs-ret': '#F22F46',
-    'ecs-cm-fwd': '#F22F46', 'cm-ecs-ret': '#F22F46',
-    'co-ci': '#F22F46', 'co-cm': '#F22F46',
-    'vm-mem': '#FF9900', 'vm-ddb': '#FF9900',
-};
-var ARROW_MARKERS = {
-    'caller-cr': 'ah-grey',
-    'cr-ecs-fwd': 'ah-blue', 'ecs-cr-ret': 'ah-blue',
-    'ecs-ac-fwd': 'ah-orange', 'ac-ecs-ret': 'ah-orange',
-    'ac-vm': 'ah-orange',
-    'ecs-co-fwd': 'ah-red', 'co-ecs-ret': 'ah-red',
-    'ecs-cm-fwd': 'ah-red', 'cm-ecs-ret': 'ah-red',
-    'co-ci': 'ah-red', 'co-cm': 'ah-red',
-    'vm-mem': 'ah-orange', 'vm-ddb': 'ah-orange',
-};
-// Labels that have a second line (id + "2")
-var DUAL_LABELS = ['ac-vm', 'co-cm'];
+_ARCH_JS = ""
 
-var ARCH_STEPS = [
-    { label: "SkyOwl Airlines \\u2014 Voice Call Architecture", arrows: [], dots: [], microvm: false },
-    { label: "1. Caller dials Twilio phone number", arrows: ["caller-cr"], dots: [], microvm: false },
-    { label: "2. ConversationRelay: POST /twiml \\u2192 TwiML \\u2192 WSS /ws", arrows: ["caller-cr","cr-ecs-fwd","ecs-cr-ret"], dots: [], microvm: false },
-    { label: "3. TAC Server creates conversation via Orchestrator", arrows: ["caller-cr","cr-ecs-fwd","ecs-cr-ret","ecs-co-fwd","co-ecs-ret"], dots: [], microvm: false },
-    { label: "4. TAC Server recalls memory \\u2014 observations + summaries", arrows: ["caller-cr","cr-ecs-fwd","ecs-cr-ret","ecs-cm-fwd","cm-ecs-ret"], dots: [], microvm: false },
-    { label: "5. TAC Server connects to Bedrock AgentCore \\u2192 new microVM created", arrows: ["caller-cr","cr-ecs-fwd","ecs-cr-ret","ecs-ac-fwd","ac-ecs-ret","ac-vm"], dots: [], microvm: true },
-    { label: "6. Agent loads session memory (STM/LTM)", arrows: ["caller-cr","cr-ecs-fwd","ecs-cr-ret","ecs-ac-fwd","ac-ecs-ret","ac-vm","vm-mem"], dots: [], microvm: true },
-    { label: "7. User speaks \\u2192 transcribed \\u2192 streamed to agent", arrows: ["caller-cr","cr-ecs-fwd","ecs-ac-fwd","ac-vm"], dots: ["fwd1","fwd2","fwd3"], microvm: true },
-    { label: "8. Agent tool call: lookup_reservation \\u2192 DynamoDB", arrows: ["caller-cr","cr-ecs-fwd","ecs-cr-ret","ecs-ac-fwd","ac-ecs-ret","ac-vm","vm-ddb"], dots: [], microvm: true },
-    { label: "9. Response streams back \\u2014 token by token \\u2192 TTS \\u2192 caller", arrows: ["caller-cr","ecs-cr-ret","ac-ecs-ret","ac-vm"], dots: ["ret1","ret2","ret3","ret4"], microvm: true },
-    { label: "10. Post-call: Orchestrator triggers Intelligence + Memory extraction", arrows: ["ecs-co-fwd","co-ci","co-cm"], dots: [], microvm: false },
-];
+# Architecture diagram image — base64 encoded for inline embedding
+import base64 as _b64
+from pathlib import Path as _Path
 
-var ALL_ARROWS = Object.keys(ARROW_COLORS);
-var ALL_DOTS = ["fwd1","fwd2","fwd3","ret1","ret2","ret3","ret4"];
-var archStep = 0, archPlaying = true, archInterval = null;
-
-function archInit() {
-    var dotsEl = document.getElementById('archDots');
-    if (!dotsEl) return;
-    dotsEl.innerHTML = '';
-    for (var i = 0; i < ARCH_STEPS.length; i++) {
-        var dot = document.createElement('div');
-        dot.className = 'arch-step-dot' + (i === 0 ? ' active' : '');
-        dot.setAttribute('data-step', i);
-        dot.onclick = function() { archGoTo(parseInt(this.getAttribute('data-step'))); };
-        dotsEl.appendChild(dot);
-    }
-    archRender();
-    archInterval = setInterval(archAdvance, 3000);
-}
-
-function archRender() {
-    var step = ARCH_STEPS[archStep];
-    if (!step) return;
-
-    // Update step label
-    var stepLabel = document.getElementById('archStepLabel');
-    if (stepLabel) stepLabel.textContent = step.label;
-
-    document.querySelectorAll('.arch-step-dot').forEach(function(d, i) {
-        d.className = 'arch-step-dot' + (i === archStep ? ' active' : '');
-    });
-
-    // Arrows: toggle opacity only (colors stay, just dim vs lit)
-    ALL_ARROWS.forEach(function(id) {
-        var line = document.getElementById('arr-' + id);
-        var lbl = document.getElementById('lbl-' + id);
-        var lbl2 = document.getElementById('lbl-' + id + '2');
-        var isActive = step.arrows.indexOf(id) >= 0;
-        var op = isActive ? '1' : '0.4';
-        if (line) line.style.opacity = op;
-        if (lbl) { lbl.style.opacity = op; lbl.className.baseVal = isActive ? 'arch-arrow-label lit' : 'arch-arrow-label dim'; }
-        if (lbl2) { lbl2.style.opacity = op; lbl2.className.baseVal = isActive ? 'arch-arrow-label lit' : 'arch-arrow-label dim'; }
-    });
-
-    ALL_DOTS.forEach(function(id) {
-        var el = document.getElementById('dot-' + id);
-        if (el) el.style.display = step.dots.indexOf(id) >= 0 ? 'block' : 'none';
-    });
-
-    var vm = document.getElementById('node-microvm');
-    if (vm) vm.className.baseVal = step.microvm ? 'arch-node microvm lit' : 'arch-node microvm';
-}
-
-function archAdvance() { archStep = (archStep + 1) % ARCH_STEPS.length; archRender(); }
-function archNext() { archStep = (archStep + 1) % ARCH_STEPS.length; archRender(); }
-function archPrev() { archStep = (archStep - 1 + ARCH_STEPS.length) % ARCH_STEPS.length; archRender(); }
-function archGoTo(n) { archStep = n; archRender(); }
-function archTogglePlay() {
-    archPlaying = !archPlaying;
-    var btn = document.getElementById('archPlayBtn');
-    if (archPlaying) {
-        archInterval = setInterval(archAdvance, 3000);
-        if (btn) { btn.innerHTML = '&#9208; Pause'; btn.classList.add('playing'); }
-    } else {
-        clearInterval(archInterval);
-        if (btn) { btn.innerHTML = '&#9654; Play'; btn.classList.remove('playing'); }
-    }
-}
-"""
+_arch_image_path = _Path(__file__).parent / "aws-tac-architecture.png"
+if not _arch_image_path.exists():
+    # Fallback: check docs/ directory (local development without Docker)
+    _arch_image_path = _Path(__file__).parent.parent / "docs" / "aws-tac-architecture.png"
+_ARCH_IMAGE_B64 = _b64.b64encode(_arch_image_path.read_bytes()).decode() if _arch_image_path.exists() else ""
 
 
 def get_dashboard_html(config: dict) -> str:
@@ -364,10 +52,16 @@ def get_dashboard_html(config: dict) -> str:
     project = config.get("project_name", "SkyOwl")
     res_table = config.get("reservations_table", "Reservations")
     flights_table = config.get("flights_table", "Flights")
+    aws_region = config.get("aws_region", "us-east-1")
+    server_log_group = config.get("server_log_group", "")
+    agent_log_group = config.get("agent_log_group", "")
+    # CloudWatch console URL-encodes '/' as '$252F'
+    server_log_group_encoded = server_log_group.replace("/", "$252F")
+    agent_log_group_encoded = agent_log_group.replace("/", "$252F")
 
     # Architecture tab content — regular strings inserted into f-string
     arch_css = _ARCH_CSS
-    arch_html = _ARCH_HTML
+    arch_html = _ARCH_HTML.replace("{arch_image_b64}", _ARCH_IMAGE_B64)
     arch_js = _ARCH_JS
 
     # Security: B608 false positive — this is an HTML template, not a SQL query.
@@ -378,8 +72,10 @@ def get_dashboard_html(config: dict) -> str:
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>SkyOwl Airlines Dashboard</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>&#x1F989;</text></svg>">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Poppins:wght@800;900&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/qr-code-styling@1.8.4/lib/qr-code-styling.js"></script>
 <style>
 @font-face {{
     font-family: 'Twilio Sans Display';
@@ -436,10 +132,10 @@ body {{
     position: absolute;
     left: 50%;
     transform: translateX(-50%);
-    font-family: 'Twilio Sans Display', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    font-family: 'Poppins', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
     font-size: 20px;
-    font-weight: 800;
-    letter-spacing: 2px;
+    font-weight: 900;
+    letter-spacing: 1.5px;
     text-transform: uppercase;
     color: var(--twilio-red);
 }}
@@ -680,6 +376,48 @@ body {{
     border-radius: 3px;
     font-family: var(--font-mono);
     font-size: 12px;
+}}
+
+.demo-flows {{
+    display: flex;
+    gap: 24px;
+    align-items: flex-start;
+    margin: 12px 0;
+}}
+
+.demo-qr {{
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+}}
+
+.demo-qr-label {{
+    font-size: 11px;
+    color: var(--twilio-grey-400);
+    text-align: center;
+}}
+
+.demo-flow {{
+    flex: 1;
+}}
+
+.demo-flow-header {{
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--twilio-grey-100);
+    margin-bottom: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}}
+
+.demo-wonder {{
+    color: #FFB84D;
+}}
+
+.demo-wonder strong {{
+    color: #FFB84D;
 }}
 
 /* ── Data Tables ──────────────────────────────────────── */
@@ -1236,9 +974,30 @@ tr:hover td {{
 
 .log-msg.level-warning {{ color: #FF9900; }}
 .log-msg.level-error {{ color: #F22F46; }}
-.log-msg.level-tool {{ color: #7AB3E8; font-weight: 500; }}
+.log-msg.level-stats {{ color: #4A9EFF; font-weight: 500; }}
 .log-msg.level-perf {{ color: #2ED573; }}
-.log-msg.level-call {{ color: #00D2FF; }}
+.log-msg.level-tool {{ color: #00D2FF; font-weight: 500; }}
+
+.log-legend {{
+    display: flex;
+    gap: 12px;
+    font-size: 10px;
+    color: #8891AA;
+    margin-bottom: 8px;
+}}
+
+.legend-item {{
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}}
+
+.legend-dot {{
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    flex-shrink: 0;
+}}
 
 .log-footer {{
     margin-top: 8px;
@@ -1255,22 +1014,22 @@ tr:hover td {{
 <div class="topbar">
     <div class="topbar-main">
         <div class="topbar-left">
-            <h1>SkyOwl Airlines Dashboard</h1>
+            <h1>&#x1F989; SkyOwl Airlines Dashboard</h1>
         </div>
         <div class="topbar-center">Twilio SIGNAL 2026</div>
         <div class="topbar-right">
-            <a href="#"
+            <a href="https://github.com/aws-samples/sample-bedrock-agentcore-twilio-tac-reference"
                target="_blank" class="github-btn">GitHub</a>
         </div>
     </div>
     <div class="subtitle">Twilio TAC + Amazon Bedrock AgentCore Reference Architecture</div>
 </div>
 
-<!-- Active Calls Banner -->
+<!-- Active Conversations Banner -->
 <div class="active-calls">
     <div class="active-calls-left" id="activeCalls">
         <span class="dot dot-idle"></span>
-        <span>No active calls</span>
+        <span>No active conversations</span>
     </div>
 </div>
 
@@ -1285,20 +1044,63 @@ tr:hover td {{
 <!-- Tab 1: Demo Scenario -->
 <div class="tab-content active" id="tab-demo">
 
-    <!-- Reference Card -->
+    <!-- How to Demo -->
     <div class="ref-card">
         <h3>How to Demo</h3>
-        <div class="demo-step">
-            <span class="step-num">1</span>
-            <span>Call <code>{phone}</code></span>
-        </div>
-        <div class="demo-step">
-            <span class="step-num">2</span>
-            <span>Say: <code>I'd like to check my reservation. Confirmation code ABC123, last name Smith</code></span>
-        </div>
-        <div class="demo-step">
-            <span class="step-num">3</span>
-            <span>Ask about flight status, seat changes, or rebooking options for the delayed OWL-101</span>
+        <div class="demo-flows">
+            <!-- QR Code -->
+            <div class="demo-qr">
+                <div id="qrCode"></div>
+                <div class="demo-qr-label">Scan to text SkyOwl Airlines</div>
+            </div>
+            <!-- Flow 1: Message -->
+            <div class="demo-flow">
+                <div class="demo-flow-header">1. Message</div>
+                <div class="demo-step">
+                    <span class="step-num">1</span>
+                    <span><strong>Scan:</strong> QR code, or text <code>{phone}</code>: <code>Hi, I need help with my reservation</code></span>
+                </div>
+                <div class="demo-step">
+                    <span class="step-num">2</span>
+                    <span><strong>Provide:</strong> any passenger name and code from below</span>
+                </div>
+                <div class="demo-step">
+                    <span class="step-num">3</span>
+                    <span><strong>Ask:</strong> Request a seat change or refund. Have conversation, but keep it incomplete.</span>
+                </div>
+            </div>
+            <!-- Flow 2: Call -->
+            <div class="demo-flow">
+                <div class="demo-flow-header">2. Call</div>
+                <div class="demo-step">
+                    <span class="step-num">1</span>
+                    <span><strong>Call:</strong> same number <code>{phone}</code></span>
+                </div>
+                <div class="demo-step">
+                    <span class="step-num">2</span>
+                    <span><strong>Say:</strong> &ldquo;Just following up on my texts to finish our conversation&rdquo;</span>
+                </div>
+                <div class="demo-step">
+                    <span class="step-num">3</span>
+                    <span class="demo-wonder"><strong><em>WONDER:</em></strong> How the agent seamlessly remembers you across channels</span>
+                </div>
+            </div>
+            <!-- Flow 3: Inside the Wonder -->
+            <div class="demo-flow">
+                <div class="demo-flow-header">3. Inside the <span class="demo-wonder"><strong><em>WONDER</em></strong></span></div>
+                <div class="demo-step">
+                    <span class="step-num">1</span>
+                    <span><strong>Check:</strong> Active calls banner shows Conversation + Profile ID. Refresh table below for updated details.</span>
+                </div>
+                <div class="demo-step">
+                    <span class="step-num">2</span>
+                    <span><strong>Explore:</strong> Copy Profile ID &rarr; <em>Twilio Products</em> tab &rarr; Explore what Twilio remembers</span>
+                </div>
+                <div class="demo-step">
+                    <span class="step-num">3</span>
+                    <span><strong>Observe:</strong> <em>AWS Infrastructure</em> tab &rarr; Bedrock AgentCore &rarr; Observe Tool Calls, Invocation Latency, Logs, Traces, Dashboard</span>
+                </div>
+            </div>
         </div>
     </div>
 
@@ -1338,44 +1140,21 @@ tr:hover td {{
 
         <!-- AWS Sidebar -->
         <div class="aws-sidebar">
-            <div class="aws-card selected" id="aws-card-server" onclick="selectInfraCard('server')">
-                <div class="aws-card-name">ECS</div>
-                <div class="aws-card-sub">TAC Server</div>
-            </div>
-            <div class="aws-card" id="aws-card-agent" onclick="selectInfraCard('agent')">
+            <div class="aws-card selected" id="aws-card-agent" onclick="selectInfraCard('agent')">
                 <div class="aws-card-name">Bedrock AgentCore</div>
                 <div class="aws-card-sub">Support Agent</div>
+            </div>
+            <div class="aws-card" id="aws-card-server" onclick="selectInfraCard('server')">
+                <div class="aws-card-name">ECS</div>
+                <div class="aws-card-sub">TAC Server</div>
             </div>
         </div>
 
         <!-- AWS Detail Panel -->
         <div class="aws-detail-panel">
 
-            <!-- Server Logs -->
-            <div id="aws-detail-server">
-                <div class="aws-detail-title">ECS &mdash; TAC Server</div>
-                <div style="font-size:11px;color:#F2A93B;margin-bottom:8px;font-style:italic">Note: If running locally via ngrok, ECS logs will not exist.</div>
-                <div class="log-toolbar">
-                    <div>
-                        <label style="font-size:12px;color:var(--twilio-grey-600)">Time window:</label>
-                        <select id="serverLogMinutes" onchange="loadLogs('server')">
-                            <option value="5" selected>Last 5 min</option>
-                            <option value="15">Last 15 min</option>
-                            <option value="30">Last 30 min</option>
-                            <option value="60">Last 1 hour</option>
-                        </select>
-                    </div>
-                    <button class="aws-refresh-btn" onclick="loadLogs('server')">&#8635; Refresh</button>
-                    <button class="aws-refresh-btn" id="serverTailBtn" onclick="toggleTail('server')">&#9654; Tail</button>
-                </div>
-                <div class="log-footer" id="serverLogFooter"></div>
-                <div class="log-viewer" id="serverLogViewer">
-                    <div style="color:#8891AA;text-align:center;padding:40px">Click Refresh to load logs</div>
-                </div>
-            </div>
-
             <!-- Agent Logs -->
-            <div id="aws-detail-agent" style="display:none;">
+            <div id="aws-detail-agent">
                 <div class="aws-detail-title">Bedrock AgentCore &mdash; Support Agent</div>
                 <div style="font-size:11px;color:#F2A93B;margin-bottom:8px;font-style:italic">Note: Can also manage state and check logs locally via <code style="background:#2A2D3E;padding:1px 4px;border-radius:3px">agentcore --help</code> inside <code style="background:#2A2D3E;padding:1px 4px;border-radius:3px">./infra/{{project_name}}/</code></div>
                 <div class="log-toolbar">
@@ -1389,10 +1168,52 @@ tr:hover td {{
                         </select>
                     </div>
                     <button class="aws-refresh-btn" onclick="loadLogs('agent')">&#8635; Refresh</button>
-                    <button class="aws-refresh-btn" id="agentTailBtn" onclick="toggleTail('agent')">&#9654; Tail</button>
+                    <div style="display:flex;gap:6px">
+                        <a class="aws-refresh-btn" href="https://{aws_region}.console.aws.amazon.com/cloudwatch/home?region={aws_region}#logsV2:log-groups/log-group/{agent_log_group_encoded}" target="_blank" style="text-decoration:none">&#8599; CloudWatch Logs</a>
+                        <a class="aws-refresh-btn" href="https://{aws_region}.console.aws.amazon.com/cloudwatch/home?region={aws_region}#/gen-ai-observability/agent-core/agents" target="_blank" style="text-decoration:none">&#8599; GenAI Observability</a>
+                    </div>
+                </div>
+                <div class="log-legend">
+                    <span class="legend-item"><span class="legend-dot" style="background:#4A9EFF"></span>WebSocket Session</span>
+                    <span class="legend-item"><span class="legend-dot" style="background:#00D2FF"></span>Agent Turns (Agent code)</span>
+                    <span class="legend-item"><span class="legend-dot" style="background:#2ED573"></span>Strands SDK + AgentCore SDK</span>
+                    <span class="legend-item"><span class="legend-dot" style="background:#E8E8ED"></span>Agent Output</span>
+                    <span class="legend-item"><span class="legend-dot" style="background:#FF9900"></span>Warn</span>
+                    <span class="legend-item"><span class="legend-dot" style="background:#F22F46"></span>Error</span>
                 </div>
                 <div class="log-footer" id="agentLogFooter"></div>
                 <div class="log-viewer" id="agentLogViewer">
+                    <div style="color:#8891AA;text-align:center;padding:40px">Click Refresh to load logs</div>
+                </div>
+            </div>
+
+            <!-- Server Logs -->
+            <div id="aws-detail-server" style="display:none;">
+                <div class="aws-detail-title">ECS &mdash; TAC Server</div>
+                <div style="font-size:11px;color:#F2A93B;margin-bottom:8px;font-style:italic">Note: If running locally via ngrok, ECS logs will not exist.</div>
+                <div class="log-toolbar">
+                    <div>
+                        <label style="font-size:12px;color:var(--twilio-grey-600)">Time window:</label>
+                        <select id="serverLogMinutes" onchange="loadLogs('server')">
+                            <option value="5" selected>Last 5 min</option>
+                            <option value="15">Last 15 min</option>
+                            <option value="30">Last 30 min</option>
+                            <option value="60">Last 1 hour</option>
+                        </select>
+                    </div>
+                    <button class="aws-refresh-btn" onclick="loadLogs('server')">&#8635; Refresh</button>
+                    <a class="aws-refresh-btn" href="https://{aws_region}.console.aws.amazon.com/cloudwatch/home?region={aws_region}#logsV2:log-groups/log-group/{server_log_group_encoded}" target="_blank" style="text-decoration:none">&#8599; CloudWatch</a>
+                </div>
+                <div class="log-legend">
+                    <span class="legend-item"><span class="legend-dot" style="background:#2ED573"></span>TAC Server</span>
+                    <span class="legend-item"><span class="legend-dot" style="background:#4A9EFF"></span>AgentCore SDK</span>
+                    <span class="legend-item"><span class="legend-dot" style="background:#00D2FF"></span>TAC SDK</span>
+                    <span class="legend-item"><span class="legend-dot" style="background:#E8E8ED"></span>HTTP Calls</span>
+                    <span class="legend-item"><span class="legend-dot" style="background:#FF9900"></span>Warn</span>
+                    <span class="legend-item"><span class="legend-dot" style="background:#F22F46"></span>Error</span>
+                </div>
+                <div class="log-footer" id="serverLogFooter"></div>
+                <div class="log-viewer" id="serverLogViewer">
                     <div style="color:#8891AA;text-align:center;padding:40px">Click Refresh to load logs</div>
                 </div>
             </div>
@@ -1482,10 +1303,23 @@ document.querySelectorAll('.tab').forEach(tab => {{
     }});
 }});
 
+// ── Auth-aware fetch — reloads page on 401 to re-trigger Basic Auth ──
+let _authReloading = false;
+async function authFetch(url, opts) {{
+    const res = await fetch(url, opts);
+    if (res.status === 401 && !_authReloading) {{
+        _authReloading = true;
+        window.location.reload();
+        return null;
+    }}
+    return res;
+}}
+
 // ── Active Calls polling (every 2s) ───────────────────────
 async function pollActiveCalls() {{
     try {{
-        const res = await fetch('/dashboard/api/active-calls');
+        const res = await authFetch('/dashboard/api/active-calls');
+        if (!res) return;
         const data = await res.json();
         const el = document.getElementById('activeCalls');
 
@@ -1502,7 +1336,7 @@ async function pollActiveCalls() {{
             }}).join('<br>');
 
             el.innerHTML = '<span class="dot dot-active"></span>' +
-                '<span>Active Calls: ' + data.count + '</span>' +
+                '<span>Active Conversations: ' + data.count + '</span>' +
                 '<div class="call-details">' + callLines + '</div>';
 
             // Auto-populate profile dropdown from active calls
@@ -1516,7 +1350,7 @@ async function pollActiveCalls() {{
             }}
         }} else {{
             el.innerHTML = '<span class="dot dot-idle"></span>' +
-                '<span>No active calls</span>';
+                '<span>No active conversations</span>';
         }}
     }} catch (e) {{
         // Silently ignore polling errors
@@ -1527,7 +1361,9 @@ async function pollActiveCalls() {{
 // ── DynamoDB Tables (manual refresh only) ─────────────────
 async function loadTables() {{
     try {{
-        const res = await fetch('/dashboard/api/tables');
+        const res = await authFetch('/dashboard/api/tables');
+        if (!res) return;
+        if (!res.ok) throw new Error('Server error: ' + res.status);
         const data = await res.json();
 
         if (data.error) {{
@@ -1675,11 +1511,16 @@ async function loadTwilioData(profileId) {{
     document.getElementById('stats-intelligence').textContent = 'Loading...';
 
     try {{
-        const res = await fetch('/dashboard/api/twilio/' + profileId);
+        const res = await authFetch('/dashboard/api/twilio/' + profileId);
+        if (!res) return;
+        if (!res.ok) throw new Error('Server error: ' + res.status);
         twilioData = await res.json();
 
         if (twilioData.error) {{
-            document.getElementById('memory-content').innerHTML = '<div class="error">' + twilioData.error + '</div>';
+            const errHtml = '<div class="error">' + twilioData.error + '</div>';
+            document.getElementById('memory-content').innerHTML = errHtml;
+            document.getElementById('orchestration-content').innerHTML = errHtml;
+            document.getElementById('intelligence-content').innerHTML = errHtml;
             return;
         }}
 
@@ -1889,7 +1730,9 @@ async function loadConvMessages(convId, rowEl) {{
     if (body) body.innerHTML = '<div style="color:var(--twilio-grey-400);text-align:center;padding:20px">Loading transcript...</div>';
 
     try {{
-        const res = await fetch('/dashboard/api/twilio/conversation/' + convId + '/messages');
+        const res = await authFetch('/dashboard/api/twilio/conversation/' + convId + '/messages');
+        if (!res) return;
+        if (!res.ok) throw new Error('Server error: ' + res.status);
         const data = await res.json();
         let html = '';
         if (data.messages && data.messages.length) {{
@@ -1920,7 +1763,7 @@ function clearTwilioData() {{
 }}
 
 // ── AWS Infrastructure ────────────────────────────────────
-let selectedInfraCard = 'server';
+let selectedInfraCard = 'agent';
 
 function selectInfraCard(card) {{
     selectedInfraCard = card;
@@ -1928,22 +1771,6 @@ function selectInfraCard(card) {{
     document.getElementById('aws-card-' + card).classList.add('selected');
     document.getElementById('aws-detail-server').style.display = card === 'server' ? 'block' : 'none';
     document.getElementById('aws-detail-agent').style.display = card === 'agent' ? 'block' : 'none';
-}}
-
-// Tail toggle — polls logs every 3 seconds
-let tailIntervals = {{}};
-
-function toggleTail(source) {{
-    const btn = document.getElementById(source + 'TailBtn');
-    if (tailIntervals[source]) {{
-        clearInterval(tailIntervals[source]);
-        tailIntervals[source] = null;
-        btn.innerHTML = '&#9654; Tail';
-    }} else {{
-        loadLogs(source);
-        tailIntervals[source] = setInterval(() => loadLogs(source), 3000);
-        btn.innerHTML = '&#9632; Stop';
-    }}
 }}
 
 async function loadLogs(source) {{
@@ -1956,7 +1783,9 @@ async function loadLogs(source) {{
     if (footer) footer.textContent = '';
 
     try {{
-        const res = await fetch('/dashboard/api/logs/' + source + '?minutes=' + minutes);
+        const res = await authFetch('/dashboard/api/logs/' + source + '?minutes=' + minutes);
+        if (!res) return;
+        if (!res.ok) throw new Error('Server error: ' + res.status);
         const data = await res.json();
 
         if (data.error) {{
@@ -1976,16 +1805,27 @@ async function loadLogs(source) {{
             const d = new Date(log.timestamp);
             const ts = d.toTimeString().slice(0, 8) + '.' + String(d.getMilliseconds()).padStart(3, '0');
 
-            // Strip Python logging timestamp prefix from message (e.g., "2026-04-19 16:23:34,313 - ")
-            let msg = (log.message || '').replace(/^\\d{{4}}-\\d{{2}}-\\d{{2}} \\d{{2}}:\\d{{2}}:\\d{{2}}[,.]?\\d* - /, '');
+            // Strip Python logging timestamp prefix (e.g., "2026-04-29 00:22:27,896 ")
+            let msg = (log.message || '').replace(/^\\d{{4}}-\\d{{2}}-\\d{{2}} \\d{{2}}:\\d{{2}}:\\d{{2}}[,.]?\\d*\\s*/, '');
+            // Strip trace context block (e.g., "[trace_id=... span_id=... resource.service.name=... trace_sampled=True] - ")
+            msg = msg.replace(/\\[trace_id=[^\\]]*\\]\\s*-\\s*/, '- ');
+            // Strip leading separator dash from Python log format (e.g., "- module.name - LEVEL - msg")
+            msg = msg.replace(/^-\\s/, '');
 
-            // Determine log level for coloring (3 colors + existing error/tool)
+            // Determine log level for coloring
             let levelClass = '';
             if (msg.includes('WARNING') || msg.includes('warning')) levelClass = 'level-warning';
             else if (msg.includes('ERROR') || msg.includes('error') || msg.includes('Traceback')) levelClass = 'level-error';
-            else if (msg.includes('Tool call') || msg.includes('Tool #') || msg.includes('Tool result')) levelClass = 'level-tool';
-            else if (msg.includes('Bedrock AgentCore connected') || msg.includes('TTFT') || msg.includes('Agent total response time') || msg.includes('Bedrock invocation') || msg.includes('Presigned URL generated')) levelClass = 'level-perf';
-            else if (msg.includes('[voice]') || msg.includes('CONVERSATION') || msg.includes('WebSocket') || msg.includes('connection open') || msg.includes('connection closed') || msg.includes('Voice prompt') || msg.includes('Interrupt') || msg.includes('WS message')) levelClass = 'level-call';
+            // ECS module-based: __main__ / tac_server (our application code) → green
+            else if (msg.startsWith('__main__') || msg.startsWith('tac_server')) levelClass = 'level-perf';
+            // ECS module-based: bedrock_agentcore.* (AgentCore SDK) → blue
+            else if (msg.startsWith('bedrock_agentcore')) levelClass = 'level-stats';
+            // ECS module-based: tac.* (TAC SDK internals) → cyan
+            else if (msg.startsWith('tac.')) levelClass = 'level-tool';
+            // AgentCore content-based (agent panel — logs start with "INFO [...")
+            else if (msg.includes('WebSocket')) levelClass = 'level-stats';
+            else if (msg.includes('[voice]') || msg.includes('[sms]')) levelClass = 'level-tool';
+            else if (msg.includes('[bedrock_agentcore') || msg.includes('[strands') || msg.includes('Tool #')) levelClass = 'level-perf';
 
             html += '<div class="log-line">' +
                 '<span class="log-ts">' + ts + '</span>' +
@@ -2027,10 +1867,44 @@ function copyToClipboard(text, btn) {{
 
 // ── Initialize ────────────────────────────────────────────
 // All declarations above, now safe to call
+
+// Generate SMS QR code with owl logo
+const qrPhone = '{phone}'.replace(/[^+\\d]/g, '');
+if (qrPhone && document.getElementById('qrCode')) {{
+    const owlSvg = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%A6%89%3C/text%3E%3C/svg%3E";
+    const qrCode = new QRCodeStyling({{
+        width: 140,
+        height: 140,
+        data: 'sms:' + qrPhone + '?body=Hi, I need help with my reservation',
+        image: owlSvg,
+        qrOptions: {{
+            errorCorrectionLevel: 'H',
+        }},
+        dotsOptions: {{
+            color: '#121C2D',
+            type: 'rounded',
+        }},
+        cornersSquareOptions: {{
+            type: 'extra-rounded',
+        }},
+        cornersDotOptions: {{
+            type: 'dot',
+        }},
+        imageOptions: {{
+            crossOrigin: 'anonymous',
+            margin: 4,
+            imageSize: 0.5,
+        }},
+        backgroundOptions: {{
+            color: '#FFFFFF',
+        }},
+    }});
+    qrCode.append(document.getElementById('qrCode'));
+}}
+
 loadTables();
 setInterval(pollActiveCalls, 2000);
 pollActiveCalls();
-archInit();
 </script>
 
 </body>

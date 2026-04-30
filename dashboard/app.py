@@ -42,6 +42,10 @@ CONVERSATION_CONFIG_ID = os.environ.get("TWILIO_CONVERSATION_CONFIGURATION_ID", 
 # Twilio API auth for Conversation Orchestrator/Memory calls
 TWILIO_API_KEY = os.environ.get("TWILIO_API_KEY", "")
 TWILIO_API_TOKEN = os.environ.get("TWILIO_API_SECRET", "")
+TWILIO_AUTH = (TWILIO_API_KEY, TWILIO_API_TOKEN)
+MAESTRO_BASE = "https://conversations.twilio.com/v2"
+MEMORY_BASE = "https://memory.twilio.com/v1"
+
 # Derive memory_store_id from Conversation Configuration (same approach as TAC SDK v0.0.3)
 MEMORY_STORE_ID = ""
 if CONVERSATION_CONFIG_ID and TWILIO_API_KEY and TWILIO_API_TOKEN:
@@ -62,12 +66,8 @@ if CONVERSATION_CONFIG_ID and TWILIO_API_KEY and TWILIO_API_TOKEN:
 RESERVATIONS_TABLE = f"{PROJECT_NAME}Reservations"
 FLIGHTS_TABLE = f"{PROJECT_NAME}Flights"
 
-TWILIO_AUTH = (TWILIO_API_KEY, TWILIO_API_TOKEN)
-
 # Dashboard authentication — basic auth. Falls back to TWILIO_API_KEY if DASHBOARD_PASSWORD not set.
 DASHBOARD_PASSWORD = os.environ.get("DASHBOARD_PASSWORD") or TWILIO_API_KEY
-MEMORY_BASE = "https://memory.twilio.com/v1"
-MAESTRO_BASE = "https://conversations.twilio.com/v2"
 
 # ---------------------------------------------------------------------------
 # AWS clients
@@ -80,13 +80,17 @@ logs_client = boto3.client("logs", region_name=AWS_REGION)
 # Log group discovery (runs once at startup)
 # ---------------------------------------------------------------------------
 
-# TAC Server: predictable log group name (matches CDK convention /ecs/{PROJECT_NAME}-tac-server)
-TAC_SERVER_LOG_GROUP = f"/ecs/{PROJECT_NAME}-tac-server"
-logger.info(f"TAC server log group: {TAC_SERVER_LOG_GROUP}")
+# TAC Server: query both CloudFront and Custom Domain log groups for unified view.
+# Both stacks use their own log group; dashboard merges results by timestamp.
+TAC_SERVER_LOG_GROUPS = [
+    f"/ecs/{PROJECT_NAME}-tac-server",       # ServerCloudFront stack
+    f"/ecs/{PROJECT_NAME}-cd-tac-server",    # ServerCustomDomain stack
+]
+logger.info(f"TAC server log groups: {TAC_SERVER_LOG_GROUPS}")
 
-# Agent: derive from SUPPORT_AGENT_RUNTIME_ARN
+# Agent: derive from AGENTCORE_RUNTIME_ARN_SUPPORT_AGENT
 AGENT_LOG_GROUP = ""
-_runtime_arn = os.environ.get("SUPPORT_AGENT_RUNTIME_ARN", "")
+_runtime_arn = os.environ.get("AGENTCORE_RUNTIME_ARN_SUPPORT_AGENT", "")
 if _runtime_arn:
     _runtime_id = _runtime_arn.split("/")[-1]
     AGENT_LOG_GROUP = f"/aws/bedrock-agentcore/runtimes/{_runtime_id}-DEFAULT"
@@ -141,6 +145,9 @@ async def dashboard():
         "phone_number": PHONE_NUMBER,
         "reservations_table": RESERVATIONS_TABLE,
         "flights_table": FLIGHTS_TABLE,
+        "aws_region": AWS_REGION,
+        "server_log_group": TAC_SERVER_LOG_GROUPS[0],
+        "agent_log_group": AGENT_LOG_GROUP,
     }
     return get_dashboard_html(config)
 
@@ -248,43 +255,57 @@ async def get_config():
 
 @app.get("/dashboard/api/logs/server")
 async def get_server_logs(minutes: int = 5):
-    """Fetch TAC server logs from CloudWatch.
+    """Fetch TAC server logs from CloudWatch (both CloudFront and Custom Domain stacks).
 
-    Filters out health checks and scanner noise.
+    Queries all configured log groups and merges results by timestamp.
+    Filters out health checks, scanner noise, and stack trace artifacts.
     """
-    if not TAC_SERVER_LOG_GROUP:
-        return {"logs": [], "log_group": "", "error": "TAC server log group not discovered"}
+    if not TAC_SERVER_LOG_GROUPS:
+        return {"logs": [], "log_group": "", "error": "TAC server log groups not configured"}
 
     try:
         import asyncio
         import time as _time
 
         start_time = int((_time.time() - minutes * 60) * 1000)
+        all_logs = []
+        active_log_group = None
 
-        response = await asyncio.to_thread(
-            logs_client.filter_log_events,
-            logGroupName=TAC_SERVER_LOG_GROUP,
-            startTime=start_time,
-            limit=200,
-            filterPattern='-"GET /health" -"404 Not Found" -"GET /docs" -"GET /openapi.json" -"GET /redoc"',
-        )
+        for log_group in TAC_SERVER_LOG_GROUPS:
+            try:
+                response = await asyncio.to_thread(
+                    logs_client.filter_log_events,
+                    logGroupName=log_group,
+                    startTime=start_time,
+                    limit=200,
+                    filterPattern='-"GET /health" -"404 Not Found" -"GET /docs" -"GET /openapi.json" -"GET /redoc" -"Messaging webhook error" -"JSONDecodeError" -"Traceback" -"/usr/local/lib/" -"^^^^" -"~~~~" -"await request." -"json.loads(" -"_default_decoder" -"raw_decode("',
+                )
 
-        logs = []
-        for event in response.get("events", []):
-            msg = event.get("message", "").strip()
-            if not msg:
-                continue
-            logs.append(
-                {
-                    "timestamp": event.get("timestamp", 0),
-                    "message": msg,
-                }
-            )
+                for event in response.get("events", []):
+                    msg = event.get("message", "").strip()
+                    if not msg:
+                        continue
+                    all_logs.append(
+                        {
+                            "timestamp": event.get("timestamp", 0),
+                            "message": msg,
+                        }
+                    )
+                if response.get("events"):
+                    active_log_group = log_group
+            except logs_client.exceptions.ResourceNotFoundException:
+                continue  # Log group doesn't exist for this stack — skip
+            except Exception as e:
+                logger.warning(f"Failed to fetch logs from {log_group}: {e}")
 
-        return {"logs": logs, "log_group": TAC_SERVER_LOG_GROUP, "count": len(logs)}
+        # Sort merged results by timestamp
+        all_logs.sort(key=lambda x: x["timestamp"])
+
+        display_group = active_log_group or TAC_SERVER_LOG_GROUPS[0]
+        return {"logs": all_logs, "log_group": display_group, "count": len(all_logs)}
     except Exception as e:
         logger.warning(f"Failed to fetch server logs: {e}")
-        return {"logs": [], "log_group": TAC_SERVER_LOG_GROUP, "error": str(e)}
+        return {"logs": [], "log_group": TAC_SERVER_LOG_GROUPS[0], "error": str(e)}
 
 
 @app.get("/dashboard/api/logs/agent")
@@ -312,12 +333,8 @@ async def get_agent_logs(minutes: int = 5):
         logs = []
         # Filter out noisy lines
         skip_prefixes = (
-            "INFO:botocore",
+            "{",
             "DEBUG:botocore",
-            "WARNING:opentelemetry",
-            "INFO:     Started server",
-            "INFO:     Waiting for application",
-            "INFO:     Application startup",
         )
         for event in response.get("events", []):
             msg = event.get("message", "").strip()
@@ -443,41 +460,53 @@ async def get_twilio_data(profile_id: str):
             # Build conversation details (sorted most recent first)
             our_convs.sort(key=lambda x: x.get("createdAt", ""), reverse=True)
 
+            # Filter conversations by verifying profile_id in participants.
+            # The Orchestrator profileId query param is unreliable server-side,
+            # so we check participants for each conversation to confirm ownership.
             conversations = []
-            for conv in our_convs:
+            for conv in our_convs[:50]:
                 cid = conv.get("id", "")
 
-                # Get participants for channel info (only for first 5 to limit API calls)
+                # Fetch participants to verify profile ownership + get channel info
                 channel = "UNKNOWN"
                 participant_count = 0
                 participants = []
-                if len(conversations) < 5:
-                    try:
-                        p_resp = await client.get(
-                            f"{MAESTRO_BASE}/Conversations/{cid}/Participants",
-                            auth=TWILIO_AUTH,
-                            timeout=3.0,
-                        )
-                        if p_resp.status_code == 200:
-                            parts = p_resp.json().get("participants", [])
-                            participant_count = len(parts)
-                            for p in parts:
-                                addr = p.get("addresses", [{}])
-                                ch = addr[0].get("channel", "") if addr else ""
-                                if ch:
-                                    channel = ch
-                                participants.append(
-                                    {
-                                        "type": p.get("type", ""),
-                                        "profile_id": p.get("profileId"),
-                                        "address": addr[0].get("address", "") if addr else "",
-                                        "channel": ch,
-                                    }
-                                )
-                    except Exception:
-                        pass
+                try:
+                    p_resp = await client.get(
+                        f"{MAESTRO_BASE}/Conversations/{cid}/Participants",
+                        auth=TWILIO_AUTH,
+                        timeout=3.0,
+                    )
+                    if p_resp.status_code == 200:
+                        parts = p_resp.json().get("participants", [])
+                        participant_count = len(parts)
 
-                # Count messages (only for first 5)
+                        # Check if requested profile_id is a participant
+                        profile_match = any(
+                            p.get("profileId") == profile_id for p in parts
+                        )
+                        if not profile_match:
+                            continue  # Skip — belongs to a different profile
+
+                        for p in parts:
+                            addr = p.get("addresses", [{}])
+                            ch = addr[0].get("channel", "") if addr else ""
+                            if ch:
+                                channel = ch
+                            participants.append(
+                                {
+                                    "type": p.get("type", ""),
+                                    "profile_id": p.get("profileId"),
+                                    "address": addr[0].get("address", "") if addr else "",
+                                    "channel": ch,
+                                }
+                            )
+                    else:
+                        continue  # Can't verify ownership — skip
+                except Exception:
+                    continue  # Can't verify ownership — skip
+
+                # Count messages (only for first 5 verified conversations)
                 message_count = 0
                 if len(conversations) < 5:
                     try:
