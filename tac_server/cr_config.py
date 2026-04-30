@@ -16,13 +16,12 @@ References:
 """
 
 # Welcome greeting — spoken when the caller connects
-# Req 15.2 — SkyOwl Airlines persona
 WELCOME_GREETING = (
     "Hi, thanks for calling SkyOwl Airlines! I'm SkyOwl, your virtual assistant. "
     "How can I help you today?"
 )
 
-# ConversationRelay configuration — Req 14.4
+# ConversationRelay configuration
 # These are Twilio ConversationRelay TwiML attributes.
 # https://www.twilio.com/docs/voice/conversationrelay#conversationrelay-attributes
 DEFAULT_CR_CONFIG = {

@@ -23,7 +23,7 @@ twilio-tac-agentcore-reference/
 │       └── pyproject.toml         Agent dependencies (strands-agents, boto3)
 │
 ├── tac_server/                    TAC server (dual-runtime: WebSocket + HTTP)
-│   ├── main.py                    Server entrypoint (5 sections, ~210 lines)
+│   ├── main.py                    Server entrypoint (6 sections, ~250 lines)
 │   ├── cr_config.py               ConversationRelay configuration
 │   └── Dockerfile                 Multi-stage build (wheels approach for private TAC SDK)
 │
@@ -38,7 +38,8 @@ twilio-tac-agentcore-reference/
 │   │   ├── bin/cdk.ts             CDK app entry point (reads .env, creates stacks)
 │   │   ├── lib/data-stack.ts      DynamoDB tables + IAM policies
 │   │   ├── lib/server-cloudfront-stack.ts   ECS + HTTP ALB + CloudFront + TAC server + Dashboard
-│   │   └── lib/server-custom-domain-stack.ts  ECS + HTTPS ALB + Route 53 + ACM + TAC server + Dashboard
+│   │   ├── lib/server-custom-domain-stack.ts  ECS + HTTPS ALB + Route 53 + ACM + TAC server + Dashboard
+│   │   └── lambda/                 AgentCore Gateway Lambda tools (check_refund_eligibility)
 │   └── {PROJECT_NAME}/            Bedrock AgentCore CLI project (GITIGNORED, generated)
 │       └── agentcore/             agentcore.json, aws-targets, CDK, deployed state
 │
@@ -177,7 +178,7 @@ Deployed as a separate ECS service behind the same ALB, routed via `/dashboard*`
 ## Code Rules
 
 - **SDK Fidelity**: Use TAC SDK and Bedrock AgentCore SDK classes directly. No custom wrappers.
-- **Lean code**: TAC server is ~210 lines. Minimal comments, concise logging, SDK-idiomatic patterns.
+- **Lean code**: TAC server is ~250 lines. Minimal comments, concise logging, SDK-idiomatic patterns.
 - **Channel-aware**: Agent prompt includes voice and SMS rules. Channel context passed in payload.
 - **Flat code**: Prefer readability over DRY. Duplication OK for self-contained modules.
 - **No secrets in git**: `.env` is gitignored. `.env.example` has empty credential fields.

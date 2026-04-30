@@ -6,8 +6,8 @@
 Sync .env with deployed Bedrock AgentCore state.
 
 Reads {PROJECT_NAME}/agentcore/.cli/deployed-state.json and updates .env with:
-  - SUPPORT_AGENT_RUNTIME_ARN
-  - SUPPORT_AGENT_ROLE_ARN
+  - AGENTCORE_RUNTIME_ARN_SUPPORT_AGENT
+  - AGENTCORE_ROLE_ARN_SUPPORT_AGENT
   - AGENTCORE_MEMORY_ID
 
 Usage:
@@ -96,12 +96,12 @@ def main() -> None:
     if sa_key in runtimes:
         sa = runtimes[sa_key]
         if sa.get("runtimeArn"):
-            update_env("SUPPORT_AGENT_RUNTIME_ARN", sa["runtimeArn"])
-            logger.info(f"SUPPORT_AGENT_RUNTIME_ARN={sa['runtimeArn'][:60]}...")
+            update_env("AGENTCORE_RUNTIME_ARN_SUPPORT_AGENT", sa["runtimeArn"])
+            logger.info(f"AGENTCORE_RUNTIME_ARN_SUPPORT_AGENT={sa['runtimeArn'][:60]}...")
             updated += 1
         if sa.get("roleArn"):
-            update_env("SUPPORT_AGENT_ROLE_ARN", sa["roleArn"])
-            logger.info(f"SUPPORT_AGENT_ROLE_ARN={sa['roleArn'][:60]}...")
+            update_env("AGENTCORE_ROLE_ARN_SUPPORT_AGENT", sa["roleArn"])
+            logger.info(f"AGENTCORE_ROLE_ARN_SUPPORT_AGENT={sa['roleArn'][:60]}...")
             updated += 1
     else:
         logger.warning(f"Agent '{sa_key}' not found in deployed state.")
@@ -116,6 +116,17 @@ def main() -> None:
             updated += 1
     else:
         logger.warning(f"Memory '{mem_key}' not found in deployed state.")
+
+    # Gateway (nested under resources.mcp.gateways)
+    mcp_resources = resources.get("mcp", {})
+    gateways = mcp_resources.get("gateways", {})
+    for gw_name, gw in gateways.items():
+        gw_url = gw.get("gatewayUrl") or gw.get("mcpEndpoint") or gw.get("url")
+        if gw_url:
+            update_env("AGENTCORE_GATEWAY_URL", gw_url)
+            logger.info(f"AGENTCORE_GATEWAY_URL={gw_url[:60]}...")
+            updated += 1
+            break
 
     if updated > 0:
         logger.info(f"Updated {updated} variables in .env")

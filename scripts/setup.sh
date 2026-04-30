@@ -203,6 +203,47 @@ info "Installing Python dependencies..."
 cd "$PROJECT_ROOT"
 uv sync
 
+# =========================================================================
+# Enable CloudWatch Transaction Search (AgentCore Observability prerequisite)
+# One-time per account per region. Safe to re-run — no-ops if already enabled.
+# Reference: https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/observability-get-started.html
+# =========================================================================
+echo ""
+info "Enabling CloudWatch Transaction Search for AgentCore Observability..."
+ACCOUNT_ID=$(aws sts get-caller-identity --query Account --output text 2>/dev/null || echo "")
+if [ -n "$ACCOUNT_ID" ]; then
+    aws logs put-resource-policy \
+        --policy-name AgentCoreTransactionSearch \
+        --policy-document "{
+            \"Version\": \"2012-10-17\",
+            \"Statement\": [{
+                \"Sid\": \"TransactionSearchXRayAccess\",
+                \"Effect\": \"Allow\",
+                \"Principal\": {\"Service\": \"xray.amazonaws.com\"},
+                \"Action\": \"logs:PutLogEvents\",
+                \"Resource\": [
+                    \"arn:aws:logs:${AWS_REGION}:${ACCOUNT_ID}:log-group:aws/spans:*\",
+                    \"arn:aws:logs:${AWS_REGION}:${ACCOUNT_ID}:log-group:/aws/application-signals/data:*\"
+                ],
+                \"Condition\": {
+                    \"ArnLike\": {\"aws:SourceArn\": \"arn:aws:xray:${AWS_REGION}:${ACCOUNT_ID}:*\"},
+                    \"StringEquals\": {\"aws:SourceAccount\": \"${ACCOUNT_ID}\"}
+                }
+            }]
+        }" --region "$AWS_REGION" > /dev/null 2>&1 \
+        && info "  CloudWatch resource policy configured." \
+        || warn "  Could not configure resource policy (may already exist or insufficient permissions)."
+
+    aws xray update-trace-segment-destination \
+        --destination CloudWatchLogs \
+        --region "$AWS_REGION" > /dev/null 2>&1 \
+        && info "  X-Ray trace destination set to CloudWatch Logs." \
+        || warn "  Could not set trace destination (may already be configured)."
+else
+    warn "  Could not determine AWS account ID. Skipping Transaction Search setup."
+    warn "  Run manually or enable via CloudWatch console. See: agents/README.md"
+fi
+
 echo ""
 info "Setup complete."
 info ""

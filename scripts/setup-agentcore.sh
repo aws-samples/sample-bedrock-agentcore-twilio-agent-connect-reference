@@ -58,7 +58,8 @@ d = json.load(open(f))
 env_vars = [
     {'name': 'PROJECT_NAME', 'value': '$PROJECT_NAME'},
     {'name': 'AWS_REGION', 'value': '$AWS_REGION'},
-    {'name': 'LOG_LEVEL', 'value': '${LOG_LEVEL:-INFO}'}
+    {'name': 'LOG_LEVEL', 'value': '${LOG_LEVEL:-INFO}'},
+    {'name': 'OTEL_LOGS_EXPORTER', 'value': 'none'}
 ]
 for runtime in d.get('runtimes', []):
     runtime['envVars'] = env_vars
@@ -81,6 +82,45 @@ if [ -d "$AC_DIR/agentcore" ]; then
     echo ""
 
     inject_env_vars
+
+    # Add gateway + target if Lambda ARN available and gateway not yet configured
+    LAMBDA_ARN="${AGENTCORE_GATEWAY_TOOL_ARN_LAMBDA_REFUNDS:-}"
+    if [ -n "$LAMBDA_ARN" ]; then
+        HAS_GATEWAY=$(python3 -c "import json; d=json.load(open('$AC_DIR/agentcore/agentcore.json')); print('yes' if d.get('agentCoreGateways') else 'no')" 2>/dev/null || echo "no")
+        HAS_TARGET=$(python3 -c "
+import json
+d=json.load(open('$AC_DIR/agentcore/agentcore.json'))
+gws = d.get('agentCoreGateways', [])
+has = any(t.get('name') == 'refund-check' for gw in gws for t in gw.get('targets', []))
+print('yes' if has else 'no')
+" 2>/dev/null || echo "no")
+
+        if [ "$HAS_GATEWAY" = "no" ]; then
+            info "Adding AgentCore Gateway + refund-check target..."
+            cd "$AC_DIR" && agentcore add gateway \
+                --name gateway \
+                --authorizer-type NONE \
+                --runtimes support_agent
+            cd "$AC_DIR" && agentcore add gateway-target \
+                --name refund-check \
+                --type lambda-function-arn \
+                --lambda-arn "$LAMBDA_ARN" \
+                --tool-schema-file "$PROJECT_ROOT/infra/gateway/refund_tool_schema.json" \
+                --gateway gateway
+            info "Gateway + target added."
+        elif [ "$HAS_TARGET" = "no" ]; then
+            info "Gateway exists but target missing. Adding refund-check target..."
+            cd "$AC_DIR" && agentcore add gateway-target \
+                --name refund-check \
+                --type lambda-function-arn \
+                --lambda-arn "$LAMBDA_ARN" \
+                --tool-schema-file "$PROJECT_ROOT/infra/gateway/refund_tool_schema.json" \
+                --gateway gateway
+            info "Target added."
+        else
+            info "Gateway + target already configured (skipping)."
+        fi
+    fi
 
     step "Deploying agents..."
     cd "$AC_DIR" && agentcore deploy -y
@@ -148,6 +188,29 @@ if [ "$ENABLE_STM" = "true" ]; then
     fi
 else
     info "  Memory: disabled (ENABLE_AGENTCORE_MEMORY_STM=false)"
+fi
+
+echo ""
+
+# =========================================================================
+# Step 3b: Add gateway + target (if Lambda ARN available)
+# =========================================================================
+LAMBDA_ARN="${AGENTCORE_GATEWAY_TOOL_ARN_LAMBDA_REFUNDS:-}"
+if [ -n "$LAMBDA_ARN" ]; then
+    step "3b/5 — Adding AgentCore Gateway + refund-check target..."
+    agentcore add gateway \
+        --name gateway \
+        --authorizer-type NONE \
+        --runtimes support_agent
+    agentcore add gateway-target \
+        --name refund-check \
+        --type lambda-function-arn \
+        --lambda-arn "$LAMBDA_ARN" \
+        --tool-schema-file "$PROJECT_ROOT/infra/gateway/refund_tool_schema.json" \
+        --gateway gateway
+    info "Gateway + target added (Lambda: $LAMBDA_ARN)"
+else
+    info "  Gateway: skipped (AGENTCORE_GATEWAY_TOOL_ARN_LAMBDA_REFUNDS not set — deploy CDK Data stack first)"
 fi
 
 echo ""

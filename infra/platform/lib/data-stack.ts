@@ -15,10 +15,12 @@
  *   - DynamoDB CDK: https://docs.aws.amazon.com/cdk/api/v2/docs/aws-cdk-lib.aws_dynamodb-readme.html
  */
 
-import { CfnOutput, RemovalPolicy, Stack, type StackProps } from "aws-cdk-lib";
+import { CfnOutput, Duration, RemovalPolicy, Stack, type StackProps } from "aws-cdk-lib";
 import * as dynamodb from "aws-cdk-lib/aws-dynamodb";
 import * as iam from "aws-cdk-lib/aws-iam";
+import * as lambda from "aws-cdk-lib/aws-lambda";
 import { Construct } from "constructs";
+import * as path from "path";
 
 export interface DataStackProps extends StackProps {
   /** Project name from .env PROJECT_NAME (e.g., "SkyOwlTac") */
@@ -75,7 +77,7 @@ export class DataStack extends Stack {
     // The agent role is created by `agentcore deploy` — we import it here
     // and attach a managed policy granting table access.
     //
-    // Requires: SUPPORT_AGENT_ROLE_ARN set in .env (via `make setup-agentcore`)
+    // Requires: AGENTCORE_ROLE_ARN_SUPPORT_AGENT set in .env (via `make setup-aws`)
     // -----------------------------------------------------------------
     // Security: Customer responsibility — scope IAM policies to specific resources.
     // AWS responsibility — Bedrock AgentCore Runtime execution environment security.
@@ -110,10 +112,28 @@ export class DataStack extends Stack {
       agentRole.addManagedPolicy(dynamoPolicy);
     } else {
       console.warn(
-        "WARNING: SUPPORT_AGENT_ROLE_ARN not set — skipping DynamoDB IAM policy. " +
-          "Run `make setup-agentcore` first."
+        "WARNING: AGENTCORE_ROLE_ARN_SUPPORT_AGENT not set — skipping DynamoDB IAM policy. " +
+          "Run `make setup-aws` first."
       );
     }
+
+    // -----------------------------------------------------------------
+    // Lambda — AgentCore Gateway tool: check_refund_eligibility
+    //
+    // Simple business rule Lambda accessed via AgentCore Gateway (MCP).
+    // The Gateway's execution role is granted invoke permission by agentcore deploy.
+    // Reference: https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/gateway-add-target-lambda.html
+    // -----------------------------------------------------------------
+    const refundLambda = new lambda.Function(this, "RefundEligibilityLambda", {
+      functionName: `${projectName}-agentcore-gateway-tool-refunds`,
+      runtime: lambda.Runtime.PYTHON_3_13,
+      handler: "handler.handler",
+      code: lambda.Code.fromAsset(
+        path.join(__dirname, "../lambda/check_refund_eligibility")
+      ),
+      timeout: Duration.seconds(10),
+      description: `${projectName} — AgentCore Gateway tool: check refund eligibility`,
+    });
 
     // -----------------------------------------------------------------
     // Outputs
@@ -126,6 +146,11 @@ export class DataStack extends Stack {
     new CfnOutput(this, "FlightsTableName", {
       value: flightsTable.tableName,
       description: "DynamoDB Flights table name",
+    });
+
+    new CfnOutput(this, "RefundLambdaArn", {
+      value: refundLambda.functionArn,
+      description: "Lambda ARN for AgentCore Gateway refund eligibility tool",
     });
   }
 }

@@ -23,7 +23,8 @@
 #   TWILIO_CONVERSATION_CONFIGURATION_ID
 #
 # Usage:
-#   ./scripts/setup-twilio-tac.sh
+#   ./scripts/setup-twilio-tac.sh                          Create Twilio resources
+#   ./scripts/setup-twilio-tac.sh --update-webhooks <domain>  Update webhooks (called by make run-*)
 #   make setup-twilio
 #
 # Prerequisites (.env must have):
@@ -79,10 +80,6 @@ PHONE_NUMBER="$TWILIO_PHONE_NUMBER"
 # statusCallbacks and CI webhook URL with the real domain after deployment.
 CI_WEBHOOK_URL="https://placeholder.example.com/ci-webhook"
 
-info "Setting up Twilio TAC resources for project: $PROJECT_NAME"
-info "Phone number: $PHONE_NUMBER"
-echo ""
-
 # Helper: update or append a key=value in .env
 update_env() {
     local key="$1"
@@ -94,6 +91,189 @@ update_env() {
         echo "${key}=${value}" >> "$PROJECT_DIR/.env"
     fi
 }
+
+# ---------------------------------------------------------------------------
+# Mode: --update-webhooks <domain>
+# Called by make run-* to update Twilio webhooks after deployment.
+# Uses GET→merge→PUT for Conversation Configuration (preserves existing settings).
+# Also updates CI webhook and voice webhook on the phone number.
+# ---------------------------------------------------------------------------
+update_webhooks() {
+    local DOMAIN="$1"
+    info "Updating Twilio webhooks for domain: $DOMAIN"
+
+    # --- 1. Update Conversation Configuration (statusCallbacks) ---
+    if [ -z "${TWILIO_CONVERSATION_CONFIGURATION_ID:-}" ]; then
+        warn "TWILIO_CONVERSATION_CONFIGURATION_ID not set — skipping statusCallbacks update."
+    else
+        # GET current config
+        local CURRENT
+        CURRENT=$(curl -s -w "\n%{http_code}" \
+            "https://conversations.twilio.com/v2/ControlPlane/Configurations/$TWILIO_CONVERSATION_CONFIGURATION_ID" \
+            -u "$TWILIO_API_KEY:$TWILIO_API_SECRET")
+        local GET_CODE
+        GET_CODE=$(echo "$CURRENT" | tail -1)
+        local GET_BODY
+        GET_BODY=$(echo "$CURRENT" | sed '$d')
+
+        if [ "$GET_CODE" -ne 200 ]; then
+            warn "Failed to GET Conversation Configuration (HTTP $GET_CODE). Skipping statusCallbacks."
+        else
+            # Merge: set statusCallbacks, ensure phone number in capture rules, remove read-only fields
+            local UPDATED_BODY
+            UPDATED_BODY=$(python3 -c "
+import json, sys
+
+config = json.loads('''$GET_BODY''')
+
+# Set new statusCallbacks
+config['statusCallbacks'] = [{'url': 'https://$DOMAIN/webhook', 'method': 'POST'}]
+
+# Ensure phone number from .env is in capture rules (add if missing, preserve existing)
+phone = '$PHONE_NUMBER'
+cs = config.get('channelSettings', {})
+
+for channel in ['SMS', 'RCS']:
+    rules = cs.get(channel, {}).get('captureRules', [])
+    to_numbers = [r.get('to') for r in rules if r.get('from') == '*']
+    from_numbers = [r.get('from') for r in rules if r.get('to') == '*']
+    if phone not in to_numbers:
+        rules.append({'from': '*', 'to': phone, 'metadata': {}})
+    if phone not in from_numbers:
+        rules.append({'from': phone, 'to': '*', 'metadata': {}})
+    cs.setdefault(channel, {})['captureRules'] = rules
+
+voice_rules = cs.get('VOICE', {}).get('captureRules', [])
+voice_to_numbers = [r.get('to') for r in voice_rules]
+if phone not in voice_to_numbers:
+    voice_rules.append({'from': '*', 'to': phone, 'metadata': {'callType': 'PSTN'}})
+    cs.setdefault('VOICE', {})['captureRules'] = voice_rules
+
+config['channelSettings'] = cs
+
+# Remove read-only fields
+for field in ['id', 'createdAt', 'updatedAt', 'version', 'conversationsV1Bridge']:
+    config.pop(field, None)
+
+print(json.dumps(config))
+" 2>/dev/null)
+
+            if [ -z "$UPDATED_BODY" ]; then
+                warn "Failed to build updated config body. Skipping statusCallbacks."
+            else
+                # PUT full body
+                local PUT_CODE
+                PUT_CODE=$(curl -s -o /dev/null -w "%{http_code}" -X PUT \
+                    "https://conversations.twilio.com/v2/ControlPlane/Configurations/$TWILIO_CONVERSATION_CONFIGURATION_ID" \
+                    -u "$TWILIO_API_KEY:$TWILIO_API_SECRET" \
+                    -H "Content-Type: application/json" \
+                    -d "$UPDATED_BODY")
+
+                if [ "$PUT_CODE" -ge 200 ] && [ "$PUT_CODE" -lt 300 ]; then
+                    info "Maestro statusCallbacks updated: https://$DOMAIN/webhook"
+                else
+                    warn "Failed to update statusCallbacks (HTTP $PUT_CODE)."
+                fi
+            fi
+        fi
+    fi
+
+    # --- 2. Update CI webhook (separate endpoint, GET→merge→PUT) ---
+    if [ -n "${CONVERSATION_INTELLIGENCE_CONFIGURATION_ID:-}" ]; then
+        local CI_CURRENT
+        CI_CURRENT=$(curl -s \
+            "https://intelligence.twilio.com/v3/ControlPlane/Configurations/$CONVERSATION_INTELLIGENCE_CONFIGURATION_ID" \
+            -u "$TWILIO_API_KEY:$TWILIO_API_SECRET")
+
+        local CI_BODY
+        CI_BODY=$(python3 -c "
+import json
+config = json.loads('''$CI_CURRENT''')
+
+# Update webhook URLs in all rules
+for rule in config.get('rules', []):
+    for action in rule.get('actions', []):
+        if action.get('type') == 'WEBHOOK':
+            action['url'] = 'https://$DOMAIN/ci-webhook'
+
+# Remove read-only fields
+for field in ['id', 'accountId', 'dateCreated', 'dateUpdated', 'version']:
+    config.pop(field, None)
+# Remove rule-level read-only fields
+for rule in config.get('rules', []):
+    rule.pop('id', None)
+    rule.pop('context', None)
+    for op in rule.get('operators', []):
+        op.pop('parameters', None)
+        op.pop('version', None)
+    for trigger in rule.get('triggers', []):
+        trigger.pop('parameters', None)
+
+print(json.dumps(config))
+" 2>/dev/null)
+
+        if [ -n "$CI_BODY" ]; then
+            local CI_CODE
+            CI_CODE=$(curl -s -o /dev/null -w "%{http_code}" -X PUT \
+                "https://intelligence.twilio.com/v3/ControlPlane/Configurations/$CONVERSATION_INTELLIGENCE_CONFIGURATION_ID" \
+                -u "$TWILIO_API_KEY:$TWILIO_API_SECRET" \
+                -H "Content-Type: application/json" \
+                -d "$CI_BODY")
+
+            if [ "$CI_CODE" -ge 200 ] && [ "$CI_CODE" -lt 300 ]; then
+                info "CI webhook updated: https://$DOMAIN/ci-webhook"
+            else
+                warn "Failed to update CI webhook (HTTP $CI_CODE)."
+            fi
+        else
+            warn "Failed to build CI config body. Skipping CI webhook."
+        fi
+    fi
+
+    # --- 3. Update voice webhook on phone number ---
+    if [ -n "${TWILIO_ACCOUNT_SID:-}" ] && [ -n "${TWILIO_AUTH_TOKEN:-}" ] && [ -n "$PHONE_NUMBER" ]; then
+        local PHONE_SID
+        PHONE_SID=$(curl -s \
+            "https://api.twilio.com/2010-04-01/Accounts/$TWILIO_ACCOUNT_SID/IncomingPhoneNumbers.json?PhoneNumber=$PHONE_NUMBER" \
+            -u "$TWILIO_ACCOUNT_SID:$TWILIO_AUTH_TOKEN" \
+            | python3 -c "import sys,json; nums=json.load(sys.stdin).get('incoming_phone_numbers',[]); print(nums[0]['sid'] if nums else '')" \
+            2>/dev/null)
+
+        if [ -n "$PHONE_SID" ]; then
+            curl -s -X POST \
+                "https://api.twilio.com/2010-04-01/Accounts/$TWILIO_ACCOUNT_SID/IncomingPhoneNumbers/$PHONE_SID.json" \
+                --data-urlencode "VoiceUrl=https://$DOMAIN/twiml" \
+                --data-urlencode "VoiceMethod=POST" \
+                -u "$TWILIO_ACCOUNT_SID:$TWILIO_AUTH_TOKEN" > /dev/null 2>&1 \
+                && info "Voice webhook updated: https://$DOMAIN/twiml" \
+                || warn "Failed to update voice webhook."
+        else
+            warn "Could not find phone number SID for $PHONE_NUMBER. Set voice webhook manually."
+        fi
+    fi
+
+    # --- 4. Update .env ---
+    update_env "TWILIO_VOICE_PUBLIC_DOMAIN" "$DOMAIN"
+}
+
+# Dispatch: --update-webhooks mode (called by make run-*)
+if [ "${1:-}" = "--update-webhooks" ]; then
+    DOMAIN="${2:?Usage: $0 --update-webhooks <domain>}"
+    if [ -z "${TWILIO_API_KEY:-}" ] || [ -z "${TWILIO_API_SECRET:-}" ]; then
+        error "TWILIO_API_KEY and TWILIO_API_SECRET required. Run make setup-twilio first."
+        exit 1
+    fi
+    update_webhooks "$DOMAIN"
+    exit 0
+fi
+
+# ---------------------------------------------------------------------------
+# Creation Flow — creates all Twilio resources from scratch
+# ---------------------------------------------------------------------------
+
+info "Setting up Twilio TAC resources for project: $PROJECT_NAME"
+info "Phone number: $PHONE_NUMBER"
+echo ""
 
 # Helper: poll an async operation statusUrl until COMPLETED or FAILED.
 # Sets global POLL_RESULT to the full operation JSON on success.

@@ -53,7 +53,7 @@ for (const [key, value] of Object.entries(envConfig)) {
     key.startsWith("TWILIO_") ||
     key.startsWith("CONVERSATION_INTELLIGENCE_") ||
     key.startsWith("MEMORY_PROFILE_") ||
-    key === "SUPPORT_AGENT_RUNTIME_ARN" ||
+    key === "AGENTCORE_RUNTIME_ARN_SUPPORT_AGENT" ||
     key === "AGENTCORE_MEMORY_ID"
   ) {
     tacServerEnv[key] = value;
@@ -68,7 +68,7 @@ const dashboardKeys = [
   "TWILIO_API_KEY",
   "TWILIO_API_SECRET",
   "DASHBOARD_PASSWORD",
-  "SUPPORT_AGENT_RUNTIME_ARN",
+  "AGENTCORE_RUNTIME_ARN_SUPPORT_AGENT",
   "LOG_LEVEL",
 ];
 const dashboardEnv: Record<string, string> = {};
@@ -84,7 +84,7 @@ new DataStack(app, `${projectName}-Data`, {
   env,
   description: `${projectName} — DynamoDB tables, IAM policies`,
   projectName,
-  supportAgentRoleArn: envConfig.SUPPORT_AGENT_ROLE_ARN || undefined,
+  supportAgentRoleArn: envConfig.AGENTCORE_ROLE_ARN_SUPPORT_AGENT || undefined,
 });
 
 // ---------------------------------------------------------------------------
@@ -100,7 +100,7 @@ new ServerCloudFrontStack(app, `${projectName}-ServerCloudFront`, {
   ecrRepoName,
   tacServerEnv,
   dashboardEnv,
-  supportAgentRuntimeArn: envConfig.SUPPORT_AGENT_RUNTIME_ARN,
+  supportAgentRuntimeArn: envConfig.AGENTCORE_RUNTIME_ARN_SUPPORT_AGENT,
 });
 
 // ---------------------------------------------------------------------------
@@ -126,6 +126,6 @@ if (hostedZoneId && hostedZoneName && customDomainSubdomain) {
     domainName: fullDomain,
     hostedZoneId,
     hostedZoneName,
-    supportAgentRuntimeArn: envConfig.SUPPORT_AGENT_RUNTIME_ARN,
+    supportAgentRuntimeArn: envConfig.AGENTCORE_RUNTIME_ARN_SUPPORT_AGENT,
   });
 }
