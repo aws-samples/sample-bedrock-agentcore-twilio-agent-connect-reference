@@ -19,7 +19,7 @@ CDK_DIR            := $(CURDIR)/infra/platform
 PROJECT_NAME_LOWER  = $(shell echo "$(PROJECT_NAME)" | tr '[:upper:]' '[:lower:]')
 ECR_REPO_NAME       = $(PROJECT_NAME_LOWER)-repo
 
-.PHONY: setup-environment setup-twilio setup-aws \
+.PHONY: setup setup-environment setup-twilio setup-aws \
         run-ngrok run-cloudfront run-custom-domain \
         destroy-cloudfront destroy-custom-domain destroy-aws destroy-twilio \
         help
@@ -47,34 +47,56 @@ endef
 # Setup (run once)
 # =============================================================================
 
+setup: ## All setup steps: environment + Twilio + AWS
+	@$(MAKE) setup-environment
+	@$(MAKE) setup-twilio
+	@$(MAKE) setup-aws
+
 setup-environment: ## Validate prereqs, install deps, check creds
 	@bash scripts/setup.sh
 
 setup-twilio: ## Create Twilio resources (Memory + CI + Orchestrator)
 	@bash scripts/setup-twilio-tac.sh
 
-setup-aws: ## Deploy Bedrock AgentCore agents + DynamoDB + seed data
+setup-aws: ## Deploy Bedrock AgentCore agents + DynamoDB + Gateway + seed data
 	@echo ""
 	@echo "[INFO] ============================================"
 	@echo "[INFO] Setting up AWS resources"
 	@echo "[INFO] ============================================"
 	@echo ""
-	@echo "[INFO] Step 1/3: Deploying Bedrock AgentCore agents..."
-	@echo ""
-	@bash scripts/setup-agentcore.sh
-	@echo ""
-	@echo "[INFO] Step 2/3: Deploying DynamoDB tables + IAM policies..."
+	@echo "[INFO] Step 1/5: Deploying DynamoDB tables + Lambda tools (CDK)..."
 	@echo ""
 	@cd $(CDK_DIR) && npm install --silent && npx cdk deploy $(PROJECT_NAME)-Data --require-approval never
 	@echo ""
-	@echo "[INFO] Step 3/3: Seeding DynamoDB with test data..."
+	@echo "[INFO] Step 2/5: Capturing Lambda ARN from CDK output..."
+	@LAMBDA_ARN=$$(aws cloudformation describe-stacks \
+		--stack-name "$(PROJECT_NAME)-Data" \
+		--query "Stacks[0].Outputs[?OutputKey=='RefundLambdaArn'].OutputValue" \
+		--output text --region $(AWS_REGION) 2>/dev/null); \
+	if [ -n "$$LAMBDA_ARN" ] && [ "$$LAMBDA_ARN" != "None" ]; then \
+		sed -i.bak "s|^AGENTCORE_GATEWAY_TOOL_ARN_LAMBDA_REFUNDS=.*|AGENTCORE_GATEWAY_TOOL_ARN_LAMBDA_REFUNDS=$$LAMBDA_ARN|" .env && rm -f .env.bak; \
+		echo "[INFO] Lambda ARN captured: $$LAMBDA_ARN"; \
+	else \
+		echo "[WARN] Could not capture Lambda ARN from CDK output."; \
+	fi
+	@echo ""
+	@echo "[INFO] Step 3/5: Deploying Bedrock AgentCore (agent + memory + gateway)..."
+	@echo ""
+	@bash scripts/setup-agentcore.sh
+	@echo ""
+	@echo "[INFO] Step 4/5: Updating IAM policies for agent role (CDK update)..."
+	@echo ""
+	@cd $(CDK_DIR) && npx cdk deploy $(PROJECT_NAME)-Data --require-approval never
+	@echo ""
+	@echo "[INFO] Step 5/5: Seeding DynamoDB with test data..."
 	@echo ""
 	@uv run python scripts/seed_data.py
 	@echo ""
 	@echo "[INFO] ============================================"
 	@echo "[INFO] AWS setup complete."
-	@echo "[INFO]   Bedrock AgentCore agents deployed"
+	@echo "[INFO]   Bedrock AgentCore: agent + memory + gateway deployed"
 	@echo "[INFO]   DynamoDB: $(PROJECT_NAME)Reservations, $(PROJECT_NAME)Flights"
+	@echo "[INFO]   Gateway Lambda: $(PROJECT_NAME)-agentcore-gateway-tool-refunds"
 	@echo "[INFO] ============================================"
 	@echo ""
 
@@ -103,8 +125,8 @@ run-ngrok: ## TAC server + dashboard locally + ngrok tunnel
 		echo "[ERROR] Run 'make setup-twilio' first."; \
 		exit 1; \
 	fi
-	@if [ -z "$(SUPPORT_AGENT_RUNTIME_ARN)" ]; then \
-		echo "[ERROR] SUPPORT_AGENT_RUNTIME_ARN is empty."; \
+	@if [ -z "$(AGENTCORE_RUNTIME_ARN_SUPPORT_AGENT)" ]; then \
+		echo "[ERROR] AGENTCORE_RUNTIME_ARN_SUPPORT_AGENT is empty."; \
 		echo "[ERROR] Run 'make setup-aws' first."; \
 		exit 1; \
 	fi
@@ -138,41 +160,8 @@ run-ngrok: ## TAC server + dashboard locally + ngrok tunnel
 		echo ""; \
 		\
 		echo "[4/5] Updating Twilio webhooks with domain $$NGROK_URL..."; \
-		if [ -n "$(TWILIO_API_KEY)" ] && [ -n "$(TWILIO_API_SECRET)" ] && [ -n "$(TWILIO_CONVERSATION_CONFIGURATION_ID)" ]; then \
-			curl -s -X PUT \
-				"https://conversations.twilio.com/v2/ControlPlane/Configurations/$(TWILIO_CONVERSATION_CONFIGURATION_ID)" \
-				-u "$(TWILIO_API_KEY):$(TWILIO_API_SECRET)" \
-				-H "Content-Type: application/json" \
-				-d "{\"statusCallbacks\": [{\"url\": \"https://$$NGROK_URL/webhook\", \"method\": \"POST\"}]}" > /dev/null 2>&1 \
-				&& echo "[INFO] Maestro statusCallbacks updated: https://$$NGROK_URL/webhook" \
-				|| echo "[WARN] Failed to update statusCallbacks."; \
-			if [ -n "$(CONVERSATION_INTELLIGENCE_CONFIGURATION_ID)" ]; then \
-				curl -s -X PUT \
-					"https://intelligence.twilio.com/v3/ControlPlane/Configurations/$(CONVERSATION_INTELLIGENCE_CONFIGURATION_ID)" \
-					-u "$(TWILIO_API_KEY):$(TWILIO_API_SECRET)" \
-					-H "Content-Type: application/json" \
-					-d "{\"rules\": [{\"displayName\": \"Real-time sentiment\", \"operators\": [{\"id\": \"intelligence_operator_01kcrvw16kfa88qvgrfmr7y151\"}], \"triggers\": [{\"on\": \"COMMUNICATION\"}], \"actions\": [{\"type\": \"WEBHOOK\", \"method\": \"POST\", \"url\": \"https://$$NGROK_URL/ci-webhook\"}]}, {\"displayName\": \"Post-conversation summary\", \"operators\": [{\"id\": \"intelligence_operator_01kcv35pnkeysaf6z6cqtbpegn\"}], \"triggers\": [{\"on\": \"CONVERSATION_END\"}], \"actions\": [{\"type\": \"WEBHOOK\", \"method\": \"POST\", \"url\": \"https://$$NGROK_URL/ci-webhook\"}]}]}" > /dev/null 2>&1 \
-					&& echo "[INFO] CI webhook updated: https://$$NGROK_URL/ci-webhook" \
-					|| echo "[WARN] Failed to update CI webhook."; \
-			fi; \
-			if [ -n "$(TWILIO_ACCOUNT_SID)" ] && [ -n "$(TWILIO_AUTH_TOKEN)" ] && [ -n "$(TWILIO_PHONE_NUMBER)" ]; then \
-				PHONE_SID=$$(curl -s \
-					"https://api.twilio.com/2010-04-01/Accounts/$(TWILIO_ACCOUNT_SID)/IncomingPhoneNumbers.json?PhoneNumber=$(TWILIO_PHONE_NUMBER)" \
-					-u "$(TWILIO_ACCOUNT_SID):$(TWILIO_AUTH_TOKEN)" \
-					| python3 -c "import sys,json; nums=json.load(sys.stdin).get(\"incoming_phone_numbers\",[]); print(nums[0][\"sid\"] if nums else \"\")" \
-					2>/dev/null); \
-				if [ -n "$$PHONE_SID" ]; then \
-					curl -s -X POST \
-						"https://api.twilio.com/2010-04-01/Accounts/$(TWILIO_ACCOUNT_SID)/IncomingPhoneNumbers/$$PHONE_SID.json" \
-						--data-urlencode "VoiceUrl=https://$$NGROK_URL/twiml" \
-						--data-urlencode "VoiceMethod=POST" \
-						-u "$(TWILIO_ACCOUNT_SID):$(TWILIO_AUTH_TOKEN)" > /dev/null 2>&1 \
-						&& echo "[INFO] Voice webhook updated: https://$$NGROK_URL/twiml" \
-						|| echo "[WARN] Failed to update voice webhook. Set manually in Twilio Console."; \
-				else \
-					echo "[WARN] Could not find phone number SID. Set voice webhook manually."; \
-				fi; \
-			fi; \
+		if [ -n "$(TWILIO_API_KEY)" ] && [ -n "$(TWILIO_API_SECRET)" ]; then \
+			$(CURDIR)/scripts/setup-twilio-tac.sh --update-webhooks "$$NGROK_URL"; \
 		else \
 			echo "[INFO] Twilio credentials not set — skipping webhook update. Run make setup-twilio first."; \
 		fi; \
@@ -186,8 +175,7 @@ run-ngrok: ## TAC server + dashboard locally + ngrok tunnel
 		echo "#  Dashboard (local):   http://localhost:8899/dashboard"; \
 		echo "#"; \
 		echo "#  Voice: Automatically configured (webhook: https://$$NGROK_URL/twiml)."; \
-		echo "#  SMS:   Automatically configured (Maestro statusCallbacks)."; \
-		echo "#"; \
+		echo "#  SMS:   Automatically configured (Maestro statusCallbacks: https://$$NGROK_URL/webhook)."; \		echo "#"; \
 		echo "#  Call or text $(TWILIO_PHONE_NUMBER) to start a conversation!"; \
 		echo "#"; \
 		echo "#  Note: If number is configured for TwiML APP, manually change domain to ngrok domain instead."; \
@@ -210,8 +198,8 @@ run-cloudfront: ## AWS deploy with CloudFront (no custom domain needed)
 		echo "[ERROR] Docker or Finch is required. Install one and re-run."; \
 		exit 1; \
 	fi
-	@if [ -z "$(SUPPORT_AGENT_RUNTIME_ARN)" ]; then \
-		echo "[ERROR] SUPPORT_AGENT_RUNTIME_ARN is empty."; \
+	@if [ -z "$(AGENTCORE_RUNTIME_ARN_SUPPORT_AGENT)" ]; then \
+		echo "[ERROR] AGENTCORE_RUNTIME_ARN_SUPPORT_AGENT is empty."; \
 		echo "[ERROR] Run 'make setup-aws' first."; \
 		exit 1; \
 	fi
@@ -315,41 +303,8 @@ run-cloudfront: ## AWS deploy with CloudFront (no custom domain needed)
 	echo ""; \
 	\
 	echo "[6/7] Updating Twilio webhooks with domain $$CF_DOMAIN..."; \
-	if [ -n "$(TWILIO_API_KEY)" ] && [ -n "$(TWILIO_API_SECRET)" ] && [ -n "$(TWILIO_CONVERSATION_CONFIGURATION_ID)" ]; then \
-		curl -s -X PUT \
-			"https://conversations.twilio.com/v2/ControlPlane/Configurations/$(TWILIO_CONVERSATION_CONFIGURATION_ID)" \
-			-u "$(TWILIO_API_KEY):$(TWILIO_API_SECRET)" \
-			-H "Content-Type: application/json" \
-			-d "{\"statusCallbacks\": [{\"url\": \"https://$$CF_DOMAIN/webhook\", \"method\": \"POST\"}]}" > /dev/null 2>&1 \
-			&& echo "[INFO] Maestro statusCallbacks updated: https://$$CF_DOMAIN/webhook" \
-			|| echo "[WARN] Failed to update statusCallbacks."; \
-		if [ -n "$(CONVERSATION_INTELLIGENCE_CONFIGURATION_ID)" ]; then \
-			curl -s -X PUT \
-				"https://intelligence.twilio.com/v3/ControlPlane/Configurations/$(CONVERSATION_INTELLIGENCE_CONFIGURATION_ID)" \
-				-u "$(TWILIO_API_KEY):$(TWILIO_API_SECRET)" \
-				-H "Content-Type: application/json" \
-				-d "{\"rules\": [{\"displayName\": \"Real-time sentiment\", \"operators\": [{\"id\": \"intelligence_operator_01kcrvw16kfa88qvgrfmr7y151\"}], \"triggers\": [{\"on\": \"COMMUNICATION\"}], \"actions\": [{\"type\": \"WEBHOOK\", \"method\": \"POST\", \"url\": \"https://$$CF_DOMAIN/ci-webhook\"}]}, {\"displayName\": \"Post-conversation summary\", \"operators\": [{\"id\": \"intelligence_operator_01kcv35pnkeysaf6z6cqtbpegn\"}], \"triggers\": [{\"on\": \"CONVERSATION_END\"}], \"actions\": [{\"type\": \"WEBHOOK\", \"method\": \"POST\", \"url\": \"https://$$CF_DOMAIN/ci-webhook\"}]}]}" > /dev/null 2>&1 \
-				&& echo "[INFO] CI webhook updated: https://$$CF_DOMAIN/ci-webhook" \
-				|| echo "[WARN] Failed to update CI webhook."; \
-		fi; \
-		if [ -n "$(TWILIO_ACCOUNT_SID)" ] && [ -n "$(TWILIO_AUTH_TOKEN)" ] && [ -n "$(TWILIO_PHONE_NUMBER)" ]; then \
-			PHONE_SID=$$(curl -s \
-				"https://api.twilio.com/2010-04-01/Accounts/$(TWILIO_ACCOUNT_SID)/IncomingPhoneNumbers.json?PhoneNumber=$(TWILIO_PHONE_NUMBER)" \
-				-u "$(TWILIO_ACCOUNT_SID):$(TWILIO_AUTH_TOKEN)" \
-				| python3 -c "import sys,json; nums=json.load(sys.stdin).get(\"incoming_phone_numbers\",[]); print(nums[0][\"sid\"] if nums else \"\")" \
-				2>/dev/null); \
-			if [ -n "$$PHONE_SID" ]; then \
-				curl -s -X POST \
-					"https://api.twilio.com/2010-04-01/Accounts/$(TWILIO_ACCOUNT_SID)/IncomingPhoneNumbers/$$PHONE_SID.json" \
-					--data-urlencode "VoiceUrl=https://$$CF_DOMAIN/twiml" \
-					--data-urlencode "VoiceMethod=POST" \
-					-u "$(TWILIO_ACCOUNT_SID):$(TWILIO_AUTH_TOKEN)" > /dev/null 2>&1 \
-					&& echo "[INFO] Voice webhook updated: https://$$CF_DOMAIN/twiml" \
-					|| echo "[WARN] Failed to update voice webhook. Set manually in Twilio Console."; \
-			else \
-				echo "[WARN] Could not find phone number SID. Set voice webhook manually."; \
-			fi; \
-		fi; \
+	if [ -n "$(TWILIO_API_KEY)" ] && [ -n "$(TWILIO_API_SECRET)" ]; then \
+		$(CURDIR)/scripts/setup-twilio-tac.sh --update-webhooks "$$CF_DOMAIN"; \
 	else \
 		echo "[INFO] Twilio credentials not set — skipping webhook update. Run 'make setup-twilio' first."; \
 	fi; \
@@ -363,7 +318,7 @@ run-cloudfront: ## AWS deploy with CloudFront (no custom domain needed)
 	echo "#  Dashboard:   https://$$CF_DOMAIN/dashboard"; \
 	echo "#"; \
 	echo "#  Voice: Automatically configured (webhook: https://$$CF_DOMAIN/twiml)."; \
-	echo "#  SMS:   Automatically configured (Maestro statusCallbacks)."; \
+	echo "#  SMS:   Automatically configured (Maestro statusCallbacks: https://$$CF_DOMAIN/webhook)."; \
 	echo "#"; \
 	echo "#  Call or text $(TWILIO_PHONE_NUMBER) to start a conversation!"; \
 	echo "#"; \
@@ -392,8 +347,8 @@ run-custom-domain: ## AWS deploy with custom domain (Route53 + ACM)
 		echo "[ERROR] Set a subdomain prefix (e.g., tac, demo, my-app)."; \
 		exit 1; \
 	fi
-	@if [ -z "$(SUPPORT_AGENT_RUNTIME_ARN)" ]; then \
-		echo "[ERROR] SUPPORT_AGENT_RUNTIME_ARN is empty."; \
+	@if [ -z "$(AGENTCORE_RUNTIME_ARN_SUPPORT_AGENT)" ]; then \
+		echo "[ERROR] AGENTCORE_RUNTIME_ARN_SUPPORT_AGENT is empty."; \
 		echo "[ERROR] Run 'make setup-aws' first."; \
 		exit 1; \
 	fi
@@ -494,41 +449,8 @@ run-custom-domain: ## AWS deploy with custom domain (Route53 + ACM)
 	echo ""; \
 	\
 	echo "[6/8] Updating Twilio webhooks with domain $$FULL_DOMAIN..."; \
-	if [ -n "$(TWILIO_API_KEY)" ] && [ -n "$(TWILIO_API_SECRET)" ] && [ -n "$(TWILIO_CONVERSATION_CONFIGURATION_ID)" ]; then \
-		curl -s -X PUT \
-			"https://conversations.twilio.com/v2/ControlPlane/Configurations/$(TWILIO_CONVERSATION_CONFIGURATION_ID)" \
-			-u "$(TWILIO_API_KEY):$(TWILIO_API_SECRET)" \
-			-H "Content-Type: application/json" \
-			-d "{\"statusCallbacks\": [{\"url\": \"https://$$FULL_DOMAIN/webhook\", \"method\": \"POST\"}]}" > /dev/null 2>&1 \
-			&& echo "[INFO] Maestro statusCallbacks updated: https://$$FULL_DOMAIN/webhook" \
-			|| echo "[WARN] Failed to update statusCallbacks."; \
-		if [ -n "$(CONVERSATION_INTELLIGENCE_CONFIGURATION_ID)" ]; then \
-			curl -s -X PUT \
-				"https://intelligence.twilio.com/v3/ControlPlane/Configurations/$(CONVERSATION_INTELLIGENCE_CONFIGURATION_ID)" \
-				-u "$(TWILIO_API_KEY):$(TWILIO_API_SECRET)" \
-				-H "Content-Type: application/json" \
-				-d "{\"rules\": [{\"displayName\": \"Real-time sentiment\", \"operators\": [{\"id\": \"intelligence_operator_01kcrvw16kfa88qvgrfmr7y151\"}], \"triggers\": [{\"on\": \"COMMUNICATION\"}], \"actions\": [{\"type\": \"WEBHOOK\", \"method\": \"POST\", \"url\": \"https://$$FULL_DOMAIN/ci-webhook\"}]}, {\"displayName\": \"Post-conversation summary\", \"operators\": [{\"id\": \"intelligence_operator_01kcv35pnkeysaf6z6cqtbpegn\"}], \"triggers\": [{\"on\": \"CONVERSATION_END\"}], \"actions\": [{\"type\": \"WEBHOOK\", \"method\": \"POST\", \"url\": \"https://$$FULL_DOMAIN/ci-webhook\"}]}]}" > /dev/null 2>&1 \
-				&& echo "[INFO] CI webhook updated: https://$$FULL_DOMAIN/ci-webhook" \
-				|| echo "[WARN] Failed to update CI webhook."; \
-		fi; \
-		if [ -n "$(TWILIO_ACCOUNT_SID)" ] && [ -n "$(TWILIO_AUTH_TOKEN)" ] && [ -n "$(TWILIO_PHONE_NUMBER)" ]; then \
-			PHONE_SID=$$(curl -s \
-				"https://api.twilio.com/2010-04-01/Accounts/$(TWILIO_ACCOUNT_SID)/IncomingPhoneNumbers.json?PhoneNumber=$(TWILIO_PHONE_NUMBER)" \
-				-u "$(TWILIO_ACCOUNT_SID):$(TWILIO_AUTH_TOKEN)" \
-				| python3 -c "import sys,json; nums=json.load(sys.stdin).get(\"incoming_phone_numbers\",[]); print(nums[0][\"sid\"] if nums else \"\")" \
-				2>/dev/null); \
-			if [ -n "$$PHONE_SID" ]; then \
-				curl -s -X POST \
-					"https://api.twilio.com/2010-04-01/Accounts/$(TWILIO_ACCOUNT_SID)/IncomingPhoneNumbers/$$PHONE_SID.json" \
-					--data-urlencode "VoiceUrl=https://$$FULL_DOMAIN/twiml" \
-					--data-urlencode "VoiceMethod=POST" \
-					-u "$(TWILIO_ACCOUNT_SID):$(TWILIO_AUTH_TOKEN)" > /dev/null 2>&1 \
-					&& echo "[INFO] Voice webhook updated: https://$$FULL_DOMAIN/twiml" \
-					|| echo "[WARN] Failed to update voice webhook. Set manually in Twilio Console."; \
-			else \
-				echo "[WARN] Could not find phone number SID. Set voice webhook manually."; \
-			fi; \
-		fi; \
+	if [ -n "$(TWILIO_API_KEY)" ] && [ -n "$(TWILIO_API_SECRET)" ]; then \
+		$(CURDIR)/scripts/setup-twilio-tac.sh --update-webhooks "$$FULL_DOMAIN"; \
 	else \
 		echo "[INFO] Twilio credentials not set — skipping webhook update. Run 'make setup-twilio' first."; \
 	fi; \
@@ -542,7 +464,7 @@ run-custom-domain: ## AWS deploy with custom domain (Route53 + ACM)
 	echo "#  Dashboard:   https://$$FULL_DOMAIN/dashboard"; \
 	echo "#"; \
 	echo "#  Voice: Automatically configured (webhook: https://$$FULL_DOMAIN/twiml)."; \
-	echo "#  SMS:   Automatically configured (Maestro statusCallbacks)."; \
+	echo "#  SMS:   Automatically configured (Maestro statusCallbacks: https://$$FULL_DOMAIN/webhook)."; \
 	echo "#"; \
 	echo "#  Call or text $(TWILIO_PHONE_NUMBER) to start a conversation!"; \
 	echo "#"; \
@@ -664,6 +586,7 @@ help: ## Show all targets with workflow guidance
 	@printf "Twilio TAC + Bedrock AgentCore Reference Architecture\n"
 	@printf "\n"
 	@printf "  Setup (run once):\n"
+	@printf "    \033[36m%-28s\033[0m %s\n" "setup"                   "All setup steps: environment + Twilio + AWS"
 	@printf "    \033[36m%-28s\033[0m %s\n" "setup-environment"       "Validate prereqs, install deps, check creds"
 	@printf "    \033[36m%-28s\033[0m %s\n" "setup-twilio"            "Create Twilio resources (Memory + CI + Orchestrator)"
 	@printf "    \033[36m%-28s\033[0m %s\n" "setup-aws"               "Deploy Bedrock AgentCore agents + DynamoDB + seed data"
