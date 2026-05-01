@@ -66,7 +66,7 @@ setup-aws: ## Deploy Bedrock AgentCore agents + DynamoDB + Gateway + seed data
 	@echo ""
 	@echo "[INFO] Step 1/5: Deploying DynamoDB tables + Lambda tools (CDK)..."
 	@echo ""
-	@cd $(CDK_DIR) && npm install --silent && npx cdk deploy $(PROJECT_NAME)-Data --require-approval never
+	@cd $(CDK_DIR) && npm install --silent && (npx cdk bootstrap 2>/dev/null || true) && npx cdk deploy $(PROJECT_NAME)-Data --require-approval never
 	@echo ""
 	@echo "[INFO] Step 2/5: Capturing Lambda ARN from CDK output..."
 	@LAMBDA_ARN=$$(aws cloudformation describe-stacks \

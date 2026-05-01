@@ -14,6 +14,9 @@
 
 set -euo pipefail
 
+# Ensure agentcore CLI is in PATH (installed by make setup-environment)
+export PATH="$(npm config get prefix)/bin:$HOME/.npm-global/bin:$PATH"
+
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 

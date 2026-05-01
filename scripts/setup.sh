@@ -94,16 +94,19 @@ else
         warn "  Global npm install failed. Trying user-level install..."
         mkdir -p ~/.npm-global
         npm config set prefix ~/.npm-global
-        export PATH=~/.npm-global/bin:$PATH
-        # Persist PATH for future shell sessions
-        if ! grep -q 'npm-global' ~/.bashrc 2>/dev/null; then
-            echo 'export PATH=~/.npm-global/bin:$PATH' >> ~/.bashrc
-        fi
-        if ! grep -q 'npm-global' ~/.zshrc 2>/dev/null; then
-            echo 'export PATH=~/.npm-global/bin:$PATH' >> ~/.zshrc 2>/dev/null
-        fi
         npm install -g @aws/agentcore@0.6.0 2>/dev/null
     fi
+
+    # Resolve npm bin directory dynamically and add to PATH
+    NPM_BIN="$(npm config get prefix)/bin"
+    export PATH="$NPM_BIN:$PATH"
+    hash -r  # Refresh shell command lookup cache
+
+    # Persist for future shell sessions
+    if ! grep -q 'npm config get prefix' ~/.bashrc 2>/dev/null; then
+        echo 'export PATH="$(npm config get prefix)/bin:$PATH"' >> ~/.bashrc
+    fi
+
     if command -v agentcore &> /dev/null; then
         info "  agentcore CLI installed: $(agentcore --version 2>/dev/null)"
     else
@@ -136,10 +139,21 @@ else
 fi
 
 # Git access to TAC SDK
+# Cache git credentials so non-interactive tools (uv sync) can reuse them
+if ! git config --global credential.helper &> /dev/null; then
+    git config --global credential.helper store
+fi
+
 if git ls-remote https://github.com/twilio-innovation/aws-twilio-agent-connect-python.git HEAD &> /dev/null; then
     info "  TAC SDK repo: accessible"
 else
     error "  Cannot access TAC SDK repo. Configure git credentials for github.com/twilio-innovation/aws-twilio-agent-connect-python"
+    PREREQ_OK=false
+fi
+
+# Also check transitive dependency repo (pulled by tac-aws)
+if ! git ls-remote https://github.com/twilio-innovation/twilio-agent-connect-python.git HEAD &> /dev/null; then
+    error "  Cannot access TAC SDK dependency repo. Configure git credentials for github.com/twilio-innovation/twilio-agent-connect-python"
     PREREQ_OK=false
 fi
 
