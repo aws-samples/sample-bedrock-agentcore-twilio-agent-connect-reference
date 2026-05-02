@@ -90,28 +90,31 @@ if command -v agentcore &> /dev/null; then
 else
     warn "  agentcore CLI not found. Installing v0.6.0..."
     if ! npm install -g @aws/agentcore@0.6.0 2>/dev/null; then
-        # Global install failed — try user-level npm prefix (Cloud9, CloudShell, etc.)
         warn "  Global npm install failed. Trying user-level install..."
-        mkdir -p ~/.npm-global
-        npm config set prefix ~/.npm-global
+        CURRENT_PREFIX=$(npm config get prefix 2>/dev/null || echo "/usr")
+        if [[ "$CURRENT_PREFIX" == "/usr" || "$CURRENT_PREFIX" == "/usr/local" ]]; then
+            mkdir -p ~/.npm-global
+            npm config set prefix ~/.npm-global
+        fi
         npm install -g @aws/agentcore@0.6.0 2>/dev/null
     fi
 
-    # Resolve npm bin directory dynamically and add to PATH
+    # Resolve npm bin and add to PATH for this session
     NPM_BIN="$(npm config get prefix)/bin"
     export PATH="$NPM_BIN:$PATH"
-    hash -r  # Refresh shell command lookup cache
-
-    # Persist for future shell sessions
-    if ! grep -q 'npm config get prefix' ~/.bashrc 2>/dev/null; then
-        echo 'export PATH="$(npm config get prefix)/bin:$PATH"' >> ~/.bashrc
-    fi
+    hash -r
 
     if command -v agentcore &> /dev/null; then
         info "  agentcore CLI installed: $(agentcore --version 2>/dev/null)"
     else
-        error "  agentcore CLI installation failed. Install manually: npm install -g @aws/agentcore@0.6.0"
-        PREREQ_OK=false
+        if [ -x "$NPM_BIN/agentcore" ]; then
+            info "  agentcore CLI installed: $($NPM_BIN/agentcore --version 2>/dev/null)"
+            warn "  Not in default PATH. Add to your shell profile:"
+            echo "    export PATH=\"$NPM_BIN:\$PATH\""
+        else
+            error "  agentcore CLI installation failed. Install manually: npm install -g @aws/agentcore@0.6.0"
+            PREREQ_OK=false
+        fi
     fi
 fi
 
@@ -138,23 +141,34 @@ else
     warn "  Docker/Finch not found. Only needed for PROD flow (make deploy-image)."
 fi
 
-# Git access to TAC SDK
-# Cache git credentials so non-interactive tools (uv sync) can reuse them
-if ! git config --global credential.helper &> /dev/null; then
-    git config --global credential.helper store
-fi
+# Git dependency access check (reads URLs from project dependency files)
+GIT_URLS=$(grep -ohE 'https://github\.com/[^"]+\.git' "$PROJECT_ROOT/pyproject.toml" "$PROJECT_ROOT/uv.lock" 2>/dev/null | sort -u)
 
-if git ls-remote https://github.com/twilio-innovation/aws-twilio-agent-connect-python.git HEAD &> /dev/null; then
-    info "  TAC SDK repo: accessible"
+if [ -z "$GIT_URLS" ]; then
+    info "  Dependencies: no git repos required"
 else
-    error "  Cannot access TAC SDK repo. Configure git credentials for github.com/twilio-innovation/aws-twilio-agent-connect-python"
-    PREREQ_OK=false
-fi
+    _GIT_OK=true
+    for url in $GIT_URLS; do
+        if ! GIT_TERMINAL_PROMPT=0 git ls-remote "$url" HEAD &> /dev/null; then
+            error "  No access: $url"
+            _GIT_OK=false
+        fi
+    done
 
-# Also check transitive dependency repo (pulled by tac-aws)
-if ! git ls-remote https://github.com/twilio-innovation/twilio-agent-connect-python.git HEAD &> /dev/null; then
-    error "  Cannot access TAC SDK dependency repo. Configure git credentials for github.com/twilio-innovation/twilio-agent-connect-python"
-    PREREQ_OK=false
+    if [ "$_GIT_OK" = true ]; then
+        info "  Git dependencies: accessible"
+    else
+        echo ""
+        error "  Fix: run these commands, then re-run 'make setup':"
+        echo ""
+        echo "    git config --global credential.helper store"
+        echo "    git config --global credential.usehttppath true"
+        for url in $GIT_URLS; do
+            echo "    git ls-remote $url HEAD"
+        done
+        echo ""
+        PREREQ_OK=false
+    fi
 fi
 
 if [ "$PREREQ_OK" = false ]; then
