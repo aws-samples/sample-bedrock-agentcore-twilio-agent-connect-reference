@@ -125,6 +125,11 @@ print('yes' if has else 'no')
         fi
     fi
 
+    # Ensure aws-targets.json is configured (may be missing from a partial first run)
+    ACCOUNT_ID=$(aws sts get-caller-identity --query Account --output text --region "$AWS_REGION")
+    echo "[{\"name\":\"default\",\"account\":\"${ACCOUNT_ID}\",\"region\":\"${AWS_REGION}\"}]" \
+        > "$AC_DIR/agentcore/aws-targets.json"
+
     step "Deploying agents..."
     cd "$AC_DIR" && agentcore deploy -y
     info "Syncing ARNs to .env..."

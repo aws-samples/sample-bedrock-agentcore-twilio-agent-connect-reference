@@ -21,7 +21,7 @@ ECR_REPO_NAME       = $(PROJECT_NAME_LOWER)-repo
 
 .PHONY: setup setup-environment setup-twilio setup-aws \
         run-ngrok run-cloudfront run-custom-domain \
-        destroy-cloudfront destroy-custom-domain destroy-aws destroy-twilio \
+        destroy destroy-cloudfront destroy-custom-domain destroy-aws destroy-twilio \
         help
 
 .DEFAULT_GOAL := help
@@ -483,6 +483,10 @@ run-custom-domain: ## AWS deploy with custom domain (Route53 + ACM)
 # Destroy
 # =============================================================================
 
+destroy: ## Destroy all created resources (Twilio + AWS)
+	@$(MAKE) destroy-twilio
+	@$(MAKE) destroy-aws
+
 destroy-cloudfront: ## Remove ServerCloudFront stack
 	@echo ""
 	@echo "[WARN] This will destroy:"
@@ -520,7 +524,7 @@ destroy-custom-domain: ## Remove ServerCustomDomain stack
 	fi
 	@echo ""
 
-destroy-aws: ## Tear down ALL AWS resources
+destroy-aws: ## Tear down all AWS resources (auto-detects what was created)
 	@echo ""
 	@echo "[WARN] This will destroy the following AWS resources, if they exist:"
 	@echo "         - $(PROJECT_NAME)-ServerCloudFront stack (ECS + ALB + CloudFront)"
@@ -592,17 +596,20 @@ help: ## Show all targets with workflow guidance
 	@printf "\n"
 	@printf "  Setup (run once):\n"
 	@printf "    \033[36m%-28s\033[0m %s\n" "setup"                   "All setup steps: environment + Twilio + AWS"
-	@printf "    \033[36m%-28s\033[0m %s\n" "setup-environment"       "Validate prereqs, install deps, check creds"
-	@printf "    \033[36m%-28s\033[0m %s\n" "setup-twilio"            "Create Twilio resources (Memory + CI + Orchestrator)"
-	@printf "    \033[36m%-28s\033[0m %s\n" "setup-aws"               "Deploy Bedrock AgentCore agents + DynamoDB + seed data"
 	@printf "\n"
-	@printf "  Run (choose one or both):\n"
+	@printf "  Run (choose any or multiple):\n"
 	@printf "    \033[36m%-28s\033[0m %s\n" "run-ngrok"               "TAC server + dashboard locally + ngrok tunnel"
 	@printf "    \033[36m%-28s\033[0m %s\n" "run-cloudfront"          "AWS deploy with CloudFront (no custom domain needed)"
 	@printf "    \033[36m%-28s\033[0m %s\n" "run-custom-domain"       "AWS deploy with custom domain (Route53 + ACM)"
 	@printf "\n"
 	@printf "  Destroy:\n"
-	@printf "    \033[36m%-28s\033[0m %s\n" "destroy-aws"             "Tear down ALL AWS resources"
+	@printf "    \033[36m%-28s\033[0m %s\n" "destroy"                 "Destroy all created resources (Twilio and AWS)"
+	@printf "\n"
+	@printf "  Utilities:\n"
+	@printf "    \033[36m%-28s\033[0m %s\n" "setup-environment"       "Validate prereqs, install deps, check creds"
+	@printf "    \033[36m%-28s\033[0m %s\n" "setup-twilio"            "Create Twilio resources (Memory + CI + Orchestrator)"
+	@printf "    \033[36m%-28s\033[0m %s\n" "setup-aws"               "Deploy Bedrock AgentCore agents + DynamoDB + seed data"
 	@printf "    \033[36m%-28s\033[0m %s\n" "destroy-twilio"          "Tear down Twilio resources (Memory, CI, Orchestrator)"
+	@printf "    \033[36m%-28s\033[0m %s\n" "destroy-aws"             "Tear down all AWS resources (auto-detects what was created)"
 	@printf "    \033[36m%-28s\033[0m %s\n" "help"                    "Show this help"
 	@printf "\n"
