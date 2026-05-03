@@ -111,8 +111,11 @@ run-ngrok: ## TAC server + dashboard locally + ngrok tunnel
 		echo "[ERROR] ngrok is not installed."; \
 		echo ""; \
 		echo "[INFO] Install ngrok:"; \
-		echo "[INFO]   macOS:  brew install ngrok"; \
-		echo "[INFO]   Linux:  https://ngrok.com/download"; \
+		echo "[INFO]   macOS:   brew install ngrok"; \
+		echo "[INFO]   Linux:"; \
+		echo "[INFO]     wget https://bin.equinox.io/c/bNyj1mQVY4c/ngrok-v3-stable-linux-amd64.tgz"; \
+		echo "[INFO]     sudo tar xvzf ngrok-v3-stable-linux-amd64.tgz -C /usr/local/bin"; \
+		echo "[INFO]   Others:  https://ngrok.com/download"; \
 		echo ""; \
 		echo "[INFO] Then authenticate:"; \
 		echo "[INFO]   ngrok config add-authtoken <your-token>"; \
@@ -175,7 +178,8 @@ run-ngrok: ## TAC server + dashboard locally + ngrok tunnel
 		echo "#  Dashboard (local):   http://localhost:8899/dashboard"; \
 		echo "#"; \
 		echo "#  Voice: Automatically configured (webhook: https://$$NGROK_URL/twiml)."; \
-		echo "#  SMS:   Automatically configured (Maestro statusCallbacks: https://$$NGROK_URL/webhook)."; \		echo "#"; \
+		echo "#  SMS:   Automatically configured (Maestro statusCallbacks: https://$$NGROK_URL/webhook)."; \
+		echo "#"; \
 		echo "#  Call or text $(TWILIO_PHONE_NUMBER) to start a conversation!"; \
 		echo "#"; \
 		echo "#  Note: If number is configured for TwiML APP, manually change domain to ngrok domain instead."; \
@@ -183,6 +187,7 @@ run-ngrok: ## TAC server + dashboard locally + ngrok tunnel
 		echo "#"; \
 		echo "#  Note: Want dashboard access? Run in a separate terminal: ngrok http 8899"; \
 		echo "#    Then access: https://<dashboard-ngrok-url>/dashboard"; \
+		echo "#    Login: username=admin, password=DASHBOARD_PASSWORD from .env"; \
 		echo "#"; \
 		echo "#  Press Ctrl+C to stop all processes."; \
 		echo "##############################################################"; \
