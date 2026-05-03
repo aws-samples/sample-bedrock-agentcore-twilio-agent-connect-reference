@@ -2,7 +2,8 @@
 infra/*
 !infra/platform/
 !infra/README.md
-
+!infra/gateway/
+ 
 # ==== Working notes (not distributed) ====
 notes/
 

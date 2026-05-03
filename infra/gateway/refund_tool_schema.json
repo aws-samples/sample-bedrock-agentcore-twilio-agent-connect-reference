@@ -1,0 +1,28 @@
+[{
+  "name": "check_refund_eligibility",
+  "description": "Check if a customer is eligible for a refund based on their loyalty status.",
+  "inputSchema": {
+    "type": "object",
+    "properties": {
+      "loyalty_status": {
+        "type": "string",
+        "description": "Customer loyalty tier: platinum, gold, or guest"
+      }
+    },
+    "required": ["loyalty_status"]
+  },
+  "outputSchema": {
+    "type": "object",
+    "properties": {
+      "eligible": {
+        "type": "boolean",
+        "description": "Whether the customer is eligible for a refund"
+      },
+      "message": {
+        "type": "string",
+        "description": "Message to relay to the customer"
+      }
+    },
+    "required": ["eligible", "message"]
+  }
+}]
