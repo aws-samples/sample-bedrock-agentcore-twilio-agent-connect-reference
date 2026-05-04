@@ -147,7 +147,7 @@ fi
 # =========================================================================
 # Step 1: Create Bedrock AgentCore project
 # =========================================================================
-step "1/5 — Creating Bedrock AgentCore project: $PROJECT_NAME..."
+step "Creating Bedrock AgentCore project: $PROJECT_NAME..."
 cd "$PROJECT_ROOT/infra"
 agentcore create --name "$PROJECT_NAME" --no-agent --skip-git --skip-python-setup --defaults || true
 
@@ -164,7 +164,7 @@ echo ""
 # =========================================================================
 # Step 2: Add BYO agents
 # =========================================================================
-step "2/5 — Adding support agent (BYO)..."
+step "Adding support agent (BYO)..."
 cd "$AC_DIR"
 agentcore add agent \
     --name "support_agent" \
@@ -181,7 +181,7 @@ echo ""
 # =========================================================================
 # Step 3: Add memory
 # =========================================================================
-step "3/5 — Adding memory..."
+step "Adding memory..."
 
 ENABLE_STM="${ENABLE_AGENTCORE_MEMORY_STM:-false}"
 LTM_STRATEGIES=$(echo "${AGENTCORE_MEMORY_LTM_STRATEGIES:-}" | tr -d ' ')  # strip spaces
@@ -205,7 +205,7 @@ echo ""
 # =========================================================================
 LAMBDA_ARN="${AGENTCORE_GATEWAY_TOOL_ARN_LAMBDA_REFUNDS:-}"
 if [ -n "$LAMBDA_ARN" ]; then
-    step "3b/5 — Adding AgentCore Gateway + refund-check target..."
+    step "Adding AgentCore Gateway + refund-check target..."
     agentcore add gateway \
         --name gateway \
         --authorizer-type NONE \
@@ -226,7 +226,7 @@ echo ""
 # =========================================================================
 # Step 4: Configure deployment target and runtime environment
 # =========================================================================
-step "4/5 — Configuring deployment target and runtime environment..."
+step "Configuring deployment target and runtime environment..."
 ACCOUNT_ID=$(aws sts get-caller-identity --query Account --output text --region "$AWS_REGION")
 
 echo "[{\"name\":\"default\",\"account\":\"${ACCOUNT_ID}\",\"region\":\"${AWS_REGION}\"}]" \
@@ -241,7 +241,7 @@ echo ""
 # =========================================================================
 # Step 5: Deploy + sync ARNs
 # =========================================================================
-step "5/5 — Deploying agents to Bedrock AgentCore Runtime..."
+step "Deploying agents to Bedrock AgentCore Runtime..."
 cd "$AC_DIR"
 agentcore deploy -y
 
@@ -259,5 +259,3 @@ info "Bedrock AgentCore setup complete."
 info ""
 info "  Agent code:      agents/support_agent/"
 info "  Bedrock AgentCore state: infra/$PROJECT_NAME/"
-info ""
-info "Next: make run-cloudfront (or make run-ngrok)"

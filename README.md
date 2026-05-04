@@ -122,7 +122,7 @@ For production deployments: restrict WAF source IPs to Twilio's published IP ran
 - [AWS account](https://aws.amazon.com/) with [AWS CLI](https://docs.aws.amazon.com/cli/latest/userguide/install-cliv2.html) installed
 - [Twilio account](https://www.twilio.com/try-twilio) with a phone number for voice calls (and optionally SMS)
 - Twilio [AWS-TAC connector SDK](https://github.com/twilio/aws-twilio-agent-connect-python) (private beta — requires access to twilio-innovation GitHub org)
-- [Bedrock AgentCore CLI](https://github.com/aws/agentcore-cli) (>= 0.6.0)
+- [Bedrock AgentCore CLI](https://github.com/aws/agentcore-cli) (>= 0.13.0)
 - [Docker](https://docker.com) or [Finch](https://github.com/runfinch/finch) (for CloudFront and custom domain flows)
 - [UV](https://docs.astral.sh/uv/) + Python >= 3.10
 - [Node.js](https://nodejs.org/) >= 18

@@ -99,6 +99,8 @@ setup-aws: ## Deploy Bedrock AgentCore agents + DynamoDB + Gateway + seed data
 	@echo "[INFO]   Gateway Lambda: $(PROJECT_NAME)-agentcore-gateway-tool-refunds"
 	@echo "[INFO] ============================================"
 	@echo ""
+	@echo "[INFO] Next: make run-ngrok (or make run-cloudfront / make run-custom-domain)"
+	@echo ""
 
 # =============================================================================
 # Run (choose one or both)

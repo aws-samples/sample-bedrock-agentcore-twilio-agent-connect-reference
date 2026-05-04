@@ -83,20 +83,20 @@ else
     PREREQ_OK=false
 fi
 
-# agentcore CLI (>= 0.6.0)
+# agentcore CLI (>= 0.13.0)
 if command -v agentcore &> /dev/null; then
     AC_VER=$(agentcore --version 2>/dev/null || echo "unknown")
     info "  agentcore CLI: $AC_VER"
 else
-    warn "  agentcore CLI not found. Installing v0.6.0..."
-    if ! npm install -g @aws/agentcore@0.6.0 2>/dev/null; then
+    warn "  agentcore CLI not found. Installing v0.13.0..."
+    if ! npm install -g @aws/agentcore@0.13.0 2>/dev/null; then
         warn "  Global npm install failed. Trying user-level install..."
         CURRENT_PREFIX=$(npm config get prefix 2>/dev/null || echo "/usr")
         if [[ "$CURRENT_PREFIX" == "/usr" || "$CURRENT_PREFIX" == "/usr/local" ]]; then
             mkdir -p ~/.npm-global
             npm config set prefix ~/.npm-global
         fi
-        npm install -g @aws/agentcore@0.6.0 2>/dev/null
+        npm install -g @aws/agentcore@0.13.0 2>/dev/null
     fi
 
     # Resolve npm bin and add to PATH for this session
@@ -112,7 +112,7 @@ else
             warn "  Not in default PATH. Add to your shell profile:"
             echo "    export PATH=\"$NPM_BIN:\$PATH\""
         else
-            error "  agentcore CLI installation failed. Install manually: npm install -g @aws/agentcore@0.6.0"
+            error "  agentcore CLI installation failed. Install manually: npm install -g @aws/agentcore@0.13.0"
             PREREQ_OK=false
         fi
     fi
