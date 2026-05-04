@@ -84,6 +84,9 @@ else
 fi
 
 # agentcore CLI (>= 0.13.0)
+# Source nvm if available (Cloud9 / nvm-based Node.js installations)
+[ -s "$HOME/.nvm/nvm.sh" ] && source "$HOME/.nvm/nvm.sh" 2>/dev/null || true
+
 if command -v agentcore &> /dev/null; then
     AC_VER=$(agentcore --version 2>/dev/null || echo "unknown")
     info "  agentcore CLI: $AC_VER"
@@ -91,12 +94,9 @@ else
     warn "  agentcore CLI not found. Installing v0.13.0..."
     if ! npm install -g @aws/agentcore@0.13.0 2>/dev/null; then
         warn "  Global npm install failed. Trying user-level install..."
-        CURRENT_PREFIX=$(npm config get prefix 2>/dev/null || echo "/usr")
-        if [[ "$CURRENT_PREFIX" == "/usr" || "$CURRENT_PREFIX" == "/usr/local" ]]; then
-            mkdir -p ~/.npm-global
-            npm config set prefix ~/.npm-global
-        fi
-        npm install -g @aws/agentcore@0.13.0 2>/dev/null
+        mkdir -p ~/.npm-global
+        npm config set prefix ~/.npm-global
+        npm install -g @aws/agentcore@0.13.0 2>/dev/null || true
     fi
 
     # Resolve npm bin and add to PATH for this session
