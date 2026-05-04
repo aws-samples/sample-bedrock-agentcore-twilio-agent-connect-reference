@@ -112,8 +112,8 @@ export class DataStack extends Stack {
       agentRole.addManagedPolicy(dynamoPolicy);
     } else {
       console.warn(
-        "WARNING: AGENTCORE_ROLE_ARN_SUPPORT_AGENT not set — skipping DynamoDB IAM policy. " +
-          "Run `make setup-aws` first."
+        "NOTE: AGENTCORE_ROLE_ARN_SUPPORT_AGENT not yet available — " +
+          "DynamoDB IAM policy will be added in Step 4 after AgentCore deploys."
       );
     }
 

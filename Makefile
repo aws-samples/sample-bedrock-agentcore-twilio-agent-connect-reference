@@ -84,7 +84,7 @@ setup-aws: ## Deploy Bedrock AgentCore agents + DynamoDB + Gateway + seed data
 	@echo ""
 	@bash scripts/setup-agentcore.sh
 	@echo ""
-	@echo "[INFO] Step 4/5: Updating IAM policies for agent role (CDK update)..."
+	@echo "[INFO] Step 4/5: Adding DynamoDB IAM policy for AGENTCORE_ROLE_ARN_SUPPORT_AGENT (CDK update)..."
 	@echo ""
 	@cd $(CDK_DIR) && npx cdk deploy $(PROJECT_NAME)-Data --require-approval never
 	@echo ""
