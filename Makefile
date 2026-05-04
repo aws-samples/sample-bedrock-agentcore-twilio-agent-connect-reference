@@ -582,6 +582,12 @@ destroy-aws: ## Tear down all AWS resources (auto-detects what was created)
 		echo "[INFO] Bedrock AgentCore stack: not found, skipping."; \
 	fi
 	@echo ""
+	@echo "[INFO] Clearing auto-populated AWS variables from .env..."
+	@sed -i.bak '/^AGENTCORE_RUNTIME_ARN/s/=.*/=/' .env && rm -f .env.bak
+	@sed -i.bak '/^AGENTCORE_ROLE_ARN/s/=.*/=/' .env && rm -f .env.bak
+	@sed -i.bak '/^AGENTCORE_GATEWAY_URL/s/=.*/=/' .env && rm -f .env.bak
+	@sed -i.bak '/^AGENTCORE_MEMORY_ID/s/=.*/=/' .env && rm -f .env.bak
+	@sed -i.bak '/^AGENTCORE_GATEWAY_TOOL_ARN/s/=.*/=/' .env && rm -f .env.bak
 	@echo "[INFO] All AWS resources destroyed."
 	@echo "[INFO] To remove local Bedrock AgentCore state: rm -rf infra/$(PROJECT_NAME)/"
 
