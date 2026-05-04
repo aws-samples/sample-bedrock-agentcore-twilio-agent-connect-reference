@@ -93,28 +93,26 @@ if command -v agentcore &> /dev/null; then
 else
     warn "  agentcore CLI not found. Installing v0.13.0..."
     if ! npm install -g @aws/agentcore@0.13.0 2>/dev/null; then
-        warn "  Global npm install failed. Trying user-level install..."
-        mkdir -p ~/.npm-global
-        npm config set prefix ~/.npm-global
-        npm install -g @aws/agentcore@0.13.0 2>/dev/null || true
+        if ! sudo npm install -g @aws/agentcore@0.13.0 2>/dev/null; then
+            warn "  sudo install failed. Trying user-level install..."
+            mkdir -p ~/.npm-global
+            npm config set prefix ~/.npm-global
+            npm install -g @aws/agentcore@0.13.0 2>/dev/null || true
+            NPM_BIN="$(npm config get prefix)/bin"
+            export PATH="$NPM_BIN:$PATH"
+            hash -r
+            # Symlink to ~/.local/bin if available (makes it persistent in PATH)
+            if [ -d "$HOME/.local/bin" ]; then
+                ln -sf "$NPM_BIN/agentcore" "$HOME/.local/bin/agentcore" 2>/dev/null || true
+            fi
+        fi
     fi
 
-    # Resolve npm bin and add to PATH for this session
-    NPM_BIN="$(npm config get prefix)/bin"
-    export PATH="$NPM_BIN:$PATH"
-    hash -r
-
     if command -v agentcore &> /dev/null; then
-        info "  agentcore CLI installed: $(agentcore --version 2>/dev/null)"
+        info "  agentcore CLI installed: $(agentcore --version 2>/dev/null || echo 'unknown')"
     else
-        if [ -x "$NPM_BIN/agentcore" ]; then
-            info "  agentcore CLI installed: $($NPM_BIN/agentcore --version 2>/dev/null)"
-            warn "  Not in default PATH. Add to your shell profile:"
-            echo "    export PATH=\"$NPM_BIN:\$PATH\""
-        else
-            error "  agentcore CLI installation failed. Install manually: npm install -g @aws/agentcore@0.13.0"
-            PREREQ_OK=false
-        fi
+        error "  agentcore CLI installation failed. Install manually: sudo npm install -g @aws/agentcore@0.13.0"
+        PREREQ_OK=false
     fi
 fi
 
