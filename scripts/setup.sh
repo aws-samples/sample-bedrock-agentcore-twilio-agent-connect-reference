@@ -136,38 +136,40 @@ if command -v finch &> /dev/null; then
 elif command -v docker &> /dev/null; then
     info "  Container runtime: docker"
 else
-    warn "  Docker/Finch not found. Only needed for PROD flow (make deploy-image)."
+    warn "  Docker/Finch not found. Only needed for PROD flow (make run-cloudfront or make run-custom-domain)."
 fi
 
-# Git dependency access check (reads URLs from project dependency files)
-GIT_URLS=$(grep -ohE 'https://github\.com/[^"]+\.git' "$PROJECT_ROOT/pyproject.toml" "$PROJECT_ROOT/uv.lock" 2>/dev/null | sort -u)
-
-if [ -z "$GIT_URLS" ]; then
-    info "  Dependencies: no git repos required"
-else
-    _GIT_OK=true
-    for url in $GIT_URLS; do
-        if ! GIT_TERMINAL_PROMPT=0 git ls-remote "$url" HEAD &> /dev/null; then
-            error "  No access: $url"
-            _GIT_OK=false
-        fi
-    done
-
-    if [ "$_GIT_OK" = true ]; then
-        info "  Git dependencies: accessible"
-    else
-        echo ""
-        error "  Fix: run these commands, then re-run 'make setup':"
-        echo ""
-        echo "    git config --global credential.helper store"
-        echo "    git config --global credential.usehttppath true"
-        for url in $GIT_URLS; do
-            echo "    git ls-remote $url HEAD"
-        done
-        echo ""
-        PREREQ_OK=false
-    fi
-fi
+# Git dependency access check (disabled — all dependencies from PyPI)
+# If reverting to git sources in [tool.uv.sources], uncomment this block:
+# GIT_URLS=$(grep -ohE 'https://github\.com/[^"]+\.git' "$PROJECT_ROOT/pyproject.toml" "$PROJECT_ROOT/uv.lock" 2>/dev/null | sort -u || true)
+#
+# if [ -z "$GIT_URLS" ]; then
+#     info "  Dependencies: no git repos required"
+# else
+#     _GIT_OK=true
+#     for url in $GIT_URLS; do
+#         if ! GIT_TERMINAL_PROMPT=0 git ls-remote "$url" HEAD &> /dev/null; then
+#             error "  No access: $url"
+#             _GIT_OK=false
+#         fi
+#     done
+#
+#     if [ "$_GIT_OK" = true ]; then
+#         info "  Git dependencies: accessible"
+#     else
+#         echo ""
+#         error "  Fix: run these commands, then re-run 'make setup':"
+#         echo ""
+#         echo "    git config --global credential.helper store"
+#         echo "    git config --global credential.usehttppath true"
+#         for url in $GIT_URLS; do
+#             echo "    git ls-remote $url HEAD"
+#         done
+#         echo ""
+#         PREREQ_OK=false
+#     fi
+# fi
+info "  Dependencies: all from PyPI (no git access required)"
 
 if [ "$PREREQ_OK" = false ]; then
     echo ""
