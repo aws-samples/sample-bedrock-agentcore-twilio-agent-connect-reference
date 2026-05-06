@@ -250,8 +250,7 @@ run-cloudfront: ## AWS deploy with CloudFront (no custom domain needed)
 	echo ""; \
 	\
 	echo "[2/7] Building + pushing TAC server image..."; \
-	bash scripts/build-wheels.sh; \
-	uv export --no-hashes --no-emit-project | grep -v "^tac-aws @" | grep -v "^twilio-agent-connect @" > requirements.txt; \
+	uv export --no-hashes --no-emit-project > requirements.txt; \
 	$$CMD build --platform linux/amd64 -f tac_server/Dockerfile -t $(ECR_REPO_NAME):tac-server .; \
 	$$CMD tag $(ECR_REPO_NAME):tac-server $$ECR_URI:tac-server; \
 	$$CMD push $$ECR_URI:tac-server; \
@@ -412,8 +411,7 @@ run-custom-domain: ## AWS deploy with custom domain (Route53 + ACM)
 	echo ""; \
 	\
 	echo "[3/8] Building + pushing TAC server image..."; \
-	bash scripts/build-wheels.sh; \
-	uv export --no-hashes --no-emit-project | grep -v "^tac-aws @" | grep -v "^twilio-agent-connect @" > requirements.txt; \
+	uv export --no-hashes --no-emit-project > requirements.txt; \
 	$$CMD build --platform linux/amd64 -f tac_server/Dockerfile -t $(ECR_REPO_NAME):tac-server .; \
 	$$CMD tag $(ECR_REPO_NAME):tac-server $$ECR_URI:tac-server; \
 	$$CMD push $$ECR_URI:tac-server; \

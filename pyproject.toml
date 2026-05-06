@@ -13,7 +13,7 @@ dependencies = [
     "uvicorn[standard]",
     "websockets>=13.0,<14",
     "python-dotenv",
-    "tac-aws[agentcore,server]",
+    "twilio-agent-connect-aws[agentcore,server]>=1.0.1,<2",
 ]
 
 [project.optional-dependencies]
@@ -34,10 +34,9 @@ allow-direct-references = true
 [tool.hatch.build.targets.wheel]
 packages = ["agents", "tac_server"]
 
-[tool.uv.sources]
-# Private beta: requires git access to twilio-innovation org.
-# tac-aws transitively pulls twilio-agent-connect from the same org.
-tac-aws = { git = "https://github.com/twilio-innovation/aws-twilio-agent-connect-python.git", rev = "1e228194caa528fc1d97fb4e4140a7a2b7aa07da" }
+# [tool.uv.sources]
+# Git source (disabled — using PyPI). Uncomment for git fallback:
+# twilio-agent-connect-aws = { git = "https://github.com/twilio/twilio-agent-connect-aws.git", branch = "main" }
 
 [tool.ruff]
 line-length = 100

@@ -4,12 +4,11 @@
 # SkyOwl Airlines TAC Server — Production Dockerfile
 # Deployed to ECS Fargate behind ALB with HTTPS/WSS termination.
 #
-# Uses pre-built wheels for private dependencies (TAC SDK) and
-# requirements.txt for all other dependencies. No git access needed
-# during Docker build.
+# All dependencies (including TAC SDK) are installed from PyPI via
+# requirements.txt. No git access or pre-built wheels needed.
 #
 # Prerequisites (run before docker build):
-#   make deploy-image   — runs build-wheels.sh + export-deps + docker build
+#   uv export --no-hashes --no-emit-project > requirements.txt
 #
 # Build context: project root (twilio-tac-agentcore-reference/)
 #   docker build -f tac_server/Dockerfile .
@@ -19,11 +18,7 @@ FROM python:3.13-slim AS builder
 
 WORKDIR /app
 
-# Install pre-built wheel for private TAC SDK (no git access needed)
-COPY wheels/*.whl /app/wheels/
-RUN pip install --no-cache-dir --no-deps /app/wheels/*.whl
-
-# Install all other dependencies from requirements.txt
+# Install all dependencies from PyPI via requirements.txt
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
