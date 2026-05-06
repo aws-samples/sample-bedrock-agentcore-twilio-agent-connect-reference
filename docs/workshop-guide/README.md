@@ -271,7 +271,7 @@ ws_url, headers = agentcore_client.generate_ws_connection(
 
 **Memory hydration** — Twilio Memory context formatted and injected each turn:
 ```python
-# TAC SDK retrieves memory via auto_retrieve_memory=True
+# TAC SDK retrieves memory via memory_mode="always" (options: "always", "never", "once")
 # MemoryPromptBuilder formats profile + observations + summaries
 # Injected into agent system prompt:
 agent.system_prompt = _build_system_prompt(channel, memory_context)

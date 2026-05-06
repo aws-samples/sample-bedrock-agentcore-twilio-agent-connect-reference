@@ -121,7 +121,7 @@ For production deployments: restrict WAF source IPs to Twilio's published IP ran
 
 - [AWS account](https://aws.amazon.com/) with [AWS CLI](https://docs.aws.amazon.com/cli/latest/userguide/install-cliv2.html) installed
 - [Twilio account](https://www.twilio.com/try-twilio) with a phone number for voice calls (and optionally SMS)
-- Twilio [AWS-TAC connector SDK](https://github.com/twilio/aws-twilio-agent-connect-python) (private beta — requires access to twilio-innovation GitHub org)
+- Twilio [Agent Connect AWS SDK](https://github.com/twilio/twilio-agent-connect-aws) — available on [PyPI](https://pypi.org/project/twilio-agent-connect-aws/)
 - [Bedrock AgentCore CLI](https://github.com/aws/agentcore-cli) (>= 0.13.0)
 - [Docker](https://docker.com) or [Finch](https://github.com/runfinch/finch) (for CloudFront and custom domain flows)
 - [UV](https://docs.astral.sh/uv/) + Python >= 3.10
@@ -133,6 +133,8 @@ For production deployments: restrict WAF source IPs to Twilio's published IP ran
 ## Quick Start
 
 ```bash
+git clone https://github.com/aws-samples/sample-bedrock-agentcore-twilio-agent-connect-reference.git
+cd sample-bedrock-agentcore-twilio-agent-connect-reference
 cp .env.example .env               # Fill in required env vars (Section 1)
 make setup-environment             # Checks prerequisites, attempts to install missing tools
 make setup-twilio                  # Creates Twilio resources via API. Auto-populates Twilio env vars
@@ -204,8 +206,8 @@ LICENSE                     MIT-0
 - [Amazon Bedrock AgentCore Developer Guide](https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/)
 - [Bedrock AgentCore CLI](https://github.com/aws/agentcore-cli)
 - [Strands Agents SDK](https://github.com/strands-agents/sdk-python)
-- [Twilio Agent Connect SDK](https://github.com/twilio/twilio-agent-connect-python) (private beta)
-- [Twilio AWS-TAC Connector SDK](https://github.com/twilio/aws-twilio-agent-connect-python) (private beta)
+- [Twilio Agent Connect SDK](https://github.com/twilio/twilio-agent-connect-python) ([PyPI](https://pypi.org/project/twilio-agent-connect/))
+- [Twilio Agent Connect AWS SDK](https://github.com/twilio/twilio-agent-connect-aws) ([PyPI](https://pypi.org/project/twilio-agent-connect-aws/))
 - [Twilio Conversation Relay](https://www.twilio.com/docs/voice/twiml/connect/conversationrelay)
 - [SECURITY.md](SECURITY.md) | [COMPLIANCE.md](COMPLIANCE.md) | [docs/architecture.md](docs/architecture.md)
 

@@ -177,7 +177,7 @@ This approach reduces voice turn latency to under 800ms (time from user finishin
 
 ## Twilio Conversation Memory
 
-This demo primarily uses [Twilio Conversation Memory](https://www.twilio.com/docs/api/memory/v1) to provide the agent with rich caller context. When a message arrives, the TAC server retrieves the caller's memory — profile traits, past observations, conversation summaries, and communication history — from Twilio's Memory API via the TAC SDK's `auto_retrieve_memory` capability.
+This demo primarily uses [Twilio Conversation Memory](https://www.twilio.com/docs/api/memory/v1) to provide the agent with rich caller context. When a message arrives, the TAC server retrieves the caller's memory — profile traits, past observations, conversation summaries, and communication history — from Twilio's Memory API via the TAC SDK's `memory_mode` configuration (set to `"always"` for per-turn retrieval).
 
 We worked with Twilio to implement a Memory Prompt Builder (in the TAC SDK) that formats all memory data into a structured prompt optimized for LLM consumption. The formatted memory context is passed to the agent as part of the WebSocket/HTTP payload, and the agent injects it into the system prompt each turn using Strands' system prompt update mechanism:
 

@@ -78,7 +78,7 @@ model = BedrockModel(
 # (agent loop, model calls, tool calls, token counts). AgentCore Runtime auto-wraps
 # with opentelemetry-instrument for CodeZip builds — no OTEL setup code needed.
 # Reference: https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/observability-get-started.html
-_project_name = os.environ.get("PROJECT_NAME", "SkyOwlSierra")
+_project_name = os.environ.get("PROJECT_NAME", "SkyOwl")
 agent = Agent(
     model=model,
     system_prompt=SYSTEM_PROMPT,

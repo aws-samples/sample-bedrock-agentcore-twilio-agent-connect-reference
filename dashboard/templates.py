@@ -1018,7 +1018,7 @@ tr:hover td {{
         </div>
         <div class="topbar-center">Twilio SIGNAL 2026</div>
         <div class="topbar-right">
-            <a href="https://github.com/aws-samples/sample-bedrock-agentcore-twilio-tac-reference"
+            <a href="https://github.com/aws-samples/sample-bedrock-agentcore-twilio-agent-connect-reference"
                target="_blank" class="github-btn">GitHub</a>
         </div>
     </div>

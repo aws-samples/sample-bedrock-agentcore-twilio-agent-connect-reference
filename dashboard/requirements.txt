@@ -1,0 +1,5 @@
+boto3
+fastapi
+uvicorn[standard]
+httpx
+python-dotenv

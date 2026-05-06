@@ -34,7 +34,7 @@ logger = logging.getLogger(__name__)
 # Configuration from environment
 # ---------------------------------------------------------------------------
 
-PROJECT_NAME = os.environ.get("PROJECT_NAME", "SkyOwlSierra")
+PROJECT_NAME = os.environ.get("PROJECT_NAME", "SkyOwl")
 AWS_REGION = os.environ.get("AWS_REGION", "us-east-1")
 PHONE_NUMBER = os.environ.get("TWILIO_PHONE_NUMBER", "")
 CONVERSATION_CONFIG_ID = os.environ.get("TWILIO_CONVERSATION_CONFIGURATION_ID", "")

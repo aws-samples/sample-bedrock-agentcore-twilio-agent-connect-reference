@@ -14,8 +14,8 @@ This project uses the following third-party dependencies:
 | `websockets` | [BSD-3-Clause](https://opensource.org/licenses/BSD-3-Clause) | [PyPI](https://pypi.org/project/websockets/) |
 | `httpx` | [BSD-3-Clause](https://opensource.org/licenses/BSD-3-Clause) | [PyPI](https://pypi.org/project/httpx/) |
 | `pydantic` | [MIT](https://opensource.org/licenses/MIT) | [PyPI](https://pypi.org/project/pydantic/) |
-| `tac-aws` | Twilio private beta | Partner agreement required |
-| `twilio-agent-connect` | Twilio private beta | Partner agreement required |
+| `twilio-agent-connect-aws` | [MIT](https://opensource.org/licenses/MIT) | [PyPI](https://pypi.org/project/twilio-agent-connect-aws/) |
+| `twilio-agent-connect` | [MIT](https://opensource.org/licenses/MIT) | [PyPI](https://pypi.org/project/twilio-agent-connect/) |
 
 ## Node.js Dependencies (CDK Infrastructure)
 

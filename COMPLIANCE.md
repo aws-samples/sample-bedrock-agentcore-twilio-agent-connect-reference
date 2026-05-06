@@ -14,7 +14,7 @@
 | Claude Haiku (LLM) | Amazon Bedrock marketplace | Pre-approved via Amazon Bedrock marketplace. No custom fine-tuning or BYOK. |
 | Strands Agents SDK | [github.com/strands-agents](https://github.com/strands-agents/sdk-python) | Apache-2.0 open source |
 | Amazon Bedrock AgentCore | AWS service | AWS managed service |
-| Twilio Agent Connect (TAC) SDK | Twilio private beta | Twilio partner agreement — private beta access required |
+| Twilio Agent Connect (TAC) SDK | [PyPI](https://pypi.org/project/twilio-agent-connect-aws/) / [GitHub](https://github.com/twilio/twilio-agent-connect-aws) | MIT License |
 | MCP (Model Context Protocol) | Transitive dependency via Strands | Apache-2.0. No external MCP servers configured in this reference architecture. |
 
 ## AI Security Controls
@@ -30,7 +30,7 @@
 |---------|------|----------------|
 | Claude Haiku (LLM) | Amazon Bedrock marketplace model | Pre-approved via Amazon Bedrock marketplace. No custom fine-tuning or BYOK. |
 | Strands Agents SDK | Open source agent framework | Apache-2.0 license. No legal approval required for open source usage. |
-| Twilio Agent Connect (TAC) SDK | Private beta SDK | Used under Twilio partner agreement. Private beta access required. Legal review completed as part of partner onboarding. |
+| Twilio Agent Connect (TAC) SDK | Open source SDK | MIT License. Available on PyPI and GitHub. |
 | Twilio Conversation Memory | Twilio platform service | Covered by Twilio partner agreement and Twilio Terms of Service. |
 | Twilio Conversation Intelligence | Twilio platform service | Covered by Twilio partner agreement and Twilio Terms of Service. |
 | Twilio Conversation Orchestrator | Twilio platform service | Covered by Twilio partner agreement and Twilio Terms of Service. |
@@ -68,8 +68,8 @@ See `pyproject.toml` and `uv.lock` for the full dependency list. Key third-party
 | `boto3` | AWS SDK | Apache-2.0 |
 | `fastapi` / `uvicorn` | HTTP/WebSocket server | MIT |
 | `websockets` | WebSocket client | BSD-3-Clause |
-| `tac-aws` | Twilio TAC AWS connector | Twilio private beta |
-| `twilio-agent-connect` | Twilio TAC SDK | Twilio private beta |
+| `twilio-agent-connect-aws` | Twilio Agent Connect AWS connector | MIT |
+| `twilio-agent-connect` | Twilio Agent Connect SDK | MIT |
 
 ## License
 

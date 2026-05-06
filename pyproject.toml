@@ -35,8 +35,8 @@ allow-direct-references = true
 packages = ["agents", "tac_server"]
 
 # [tool.uv.sources]
-# Git source (disabled — using PyPI). Uncomment for git fallback:
-# twilio-agent-connect-aws = { git = "https://github.com/twilio/twilio-agent-connect-aws.git", branch = "main" }
+# Git source (disabled — using PyPI). For git fallback, uncomment and set:
+# twilio-agent-connect-aws = { git = "https://github.com/twilio/twilio-agent-connect-aws", branch = "main" }
 
 [tool.ruff]
 line-length = 100
