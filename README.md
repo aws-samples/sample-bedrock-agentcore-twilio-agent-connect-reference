@@ -4,6 +4,10 @@
 
 > End-to-end reference for building production-ready omni-channel AI agents using Twilio's AWS-TAC connector SDK and Amazon Bedrock AgentCore: AWS's recommended, fully managed way to build, deploy, and scale AI agents on AWS. Demonstrated through SkyOwl Airlines — an omni-channel customer service agent with Twilio Conversation Memory, Conversation Orchestration, and real-time Conversation Intelligence.
 
+## Workshop
+
+Here for the guided workshop or looking for a quick start? Follow the **[self-paced workshop guide](docs/workshop-guide/README.md)** — build and deploy a working omni-channel AI agent in under 50 minutes, with step-by-step instructions and architecture explanations.
+
 ## Architecture
 
 Hello World agents are simple. Building low-latency, production-scale, customer-facing agents is hard. Twilio makes building omni-channel conversational agents easy — the AWS-TAC connector SDK provides a unified way to interact with multiple communication channels, protocol handling, STT/TTS choices via Conversation Relay with interrupt handling, and user traits via Conversation Memory. [Amazon Bedrock AgentCore](https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/) is a fully managed agentic platform for building, deploying, and operating agents securely at scale with no infrastructure management needed — enterprise-grade security, observability, dynamic scaling, monitoring, policy guardrails, and gateway tools via Lambda or MCP, with any framework and model.

@@ -14,16 +14,39 @@ A production-staged omni-channel AI agent deployed on Amazon Bedrock AgentCore, 
 
 ## Pre-requisites (~5 min)
 
-### AWS Account
+### Environment: Personal Laptop
 
-1. **IAM Permissions** — Your AWS role needs permissions for CloudFormation, DynamoDB, Lambda, Bedrock AgentCore, CloudWatch, and IAM. See [infra/README.md — IAM Permissions](../../infra/README.md#iam-permissions) for the complete policy.
+Minimum requirements:
+- **Python** >= 3.10 + **[uv](https://docs.astral.sh/uv/)** (setup script attempts to auto-install)
+- **Node.js** >= 18 + **npm**
+- **AWS CLI** installed + credentials configured (`aws sts get-caller-identity` works)
+- **[Bedrock AgentCore CLI](https://github.com/aws/agentcore-cli)** — `npm install -g @aws/agentcore@0.13.0` (setup script attempts to auto-install)
+- **[ngrok](https://ngrok.com/)** — Required for local development. Creates a public tunnel to your local server so Twilio can reach it.
+- **Docker** or [Finch](https://github.com/runfinch/finch) [optional] — Only needed for CloudFront/custom domain deployments
 
-2. **Bedrock Model Access** — Enable Claude Haiku 4.5 in your region:
-   - AWS Console → Amazon Bedrock → Model Access → Enable `us.anthropic.claude-haiku-4-5-20251001-v1:0`
+> **Note:** `make setup-environment` checks and attempts to install missing tools (uv, AgentCore CLI) automatically.
 
-> **Important:** Without model access enabled, the agent deploys successfully but invocations fail at runtime.
+**Install ngrok:**
+```bash
+# macOS
+brew install ngrok
 
-### Environment: Cloud9 IDE (Recommended)
+# Linux
+wget https://bin.equinox.io/c/bNyj1mQVY4c/ngrok-v3-stable-linux-amd64.tgz
+sudo tar xvzf ngrok-v3-stable-linux-amd64.tgz -C /usr/local/bin
+
+# All platforms: https://ngrok.com/download
+```
+
+**Authenticate ngrok** (free account required — [sign up](https://dashboard.ngrok.com/signup)):
+```bash
+ngrok config add-authtoken <your-token>
+```
+Get your token at: https://dashboard.ngrok.com/get-started/your-authtoken
+
+### Environment: Cloud9 IDE (Alternative — recommended for workshop, easy ngrok access)
+
+If you don't have ngrok or prefer a cloud-based environment:
 
 1. AWS Console → Cloud9 → **Create Environment**
    - Instance type: `t3.small`
@@ -32,24 +55,37 @@ A production-staged omni-channel AI agent deployed on Amazon Bedrock AgentCore, 
 
 2. Click **Open** on "Cloud9 IDE". Dismiss the welcome screen. Enlarge the terminal (drag from bottom).
 
-3. **Increase disk size** — The default 10GB is insufficient for this project. Follow the [AWS Cloud9 resize guide](https://docs.aws.amazon.com/cloud9/latest/user-guide/move-environment-resize.html) to expand to 20GB.
+3. **Increase disk size** — The default 10GB is insufficient for this project. Expand to 20GB following the [AWS Cloud9 resize guide](https://docs.aws.amazon.com/cloud9/latest/user-guide/move-environment-resize.html).
 
 4. **Verify IAM role:**
    ```bash
    aws sts get-caller-identity
    ```
-   The `Arn` field shows your role. Ensure it has the [required permissions](../../infra/README.md#iam-permissions).
 
-### Environment: Personal Laptop (Alternative)
+5. **Install ngrok** — Follow the [install instructions above](#environment-personal-laptop) (Linux commands), then authenticate with your token.
 
-- AWS CLI installed + credentials configured (`aws sts get-caller-identity` works)
-- Node.js >= 18
-- [ngrok](https://ngrok.com/) account (free tier works)
+> **Note:** Cloud9 uses temporary session credentials that expire. Refresh by running `aws sts get-caller-identity` before long-running commands. If you experience `ExpiredToken` errors during CDK deploys, configure static credentials via `aws configure`.
 
 ### Twilio Account
 
-- **Account SID** and **Auth Token** (Twilio Console → Account Info)
+- **Account SID** and **Auth Token** — Twilio Console → Account Info
 - **Phone Number** with voice + SMS enabled (format: `+1XXXXXXXXXX`)
+
+> **Tip:** If you only have voice enabled, SMS features will still deploy but texts won't be delivered.
+
+### AWS Account
+
+1. **IAM Permissions** — Your AWS role needs permissions for CloudFormation, DynamoDB, Lambda, Bedrock AgentCore, CloudWatch, and IAM. See [infra/README.md — IAM Permissions](../../infra/README.md#iam-permissions) for the complete policy.
+
+2. **Bedrock Model Access** — This reference architecture uses Claude Haiku 4.5 (`us.anthropic.claude-haiku-4-5-20251001-v1:0`).
+
+   As of October 2025, Amazon Bedrock [automatically enables access](https://aws.amazon.com/about-aws/whats-new/2025/10/amazon-bedrock-automatic-enablement-serverless-foundation-models/) to serverless foundation models. However, **Anthropic models require a one-time usage form submission** before first use:
+   - AWS Console → Amazon Bedrock → Model Access → Submit use case form for Anthropic models
+   - Once submitted in your organization's management account, access is enabled across all member accounts
+
+   If your account already has Anthropic model access enabled, no action is needed.
+
+> **Important:** Without model access enabled, the agent deploys successfully but invocations fail at runtime with AccessDeniedException.
 
 ---
 
@@ -63,21 +99,49 @@ cd sample-bedrock-agentcore-twilio-agent-connect-reference
 cp .env.example .env
 ```
 
+**Project structure:**
+```
+├── agents/support_agent/        Strands agent (deployed to AgentCore Runtime)
+│   ├── main.py                  Agent entrypoint — @app.entrypoint + @app.websocket handlers
+│   ├── prompts.py               System prompt — personality, rules, voice/SMS formatting
+│   └── local_tools.py           DynamoDB tools — lookup_reservation, change_seat, etc.
+├── tac_server/                  TAC server (connects Twilio ↔ AgentCore)
+│   ├── main.py                  Server entrypoint — 6 sections, ~220 lines
+│   ├── cr_config.py             ConversationRelay config — greeting, TTS/STT settings
+│   └── Dockerfile               Production container image
+├── dashboard/                   Demo dashboard (real-time monitoring)
+├── infra/platform/              CDK stacks (DynamoDB, ECS, CloudFront)
+├── scripts/                     Setup automation
+├── Makefile                     All commands: make setup, make run-*, make destroy
+└── .env.example                 Configuration template
+```
+
+- **`agents/support_agent/`** — Your AI agent. Runs on Bedrock AgentCore in an isolated microVM. `prompts.py` defines the agent's personality and behavioral rules. `local_tools.py` contains DynamoDB tools the agent can call. `main.py` registers the agent with AgentCore's runtime hooks.
+- **`tac_server/`** — Bridges Twilio and AgentCore using TAC-AWS connector SDK. Handles webhooks, WebSocket streaming, memory injection. `cr_config.py` defines the voice greeting and ConversationRelay parameters (TTS provider, voice, speech model).
+- **`infra/`** — Infrastructure as code. CDK stacks + AgentCore CLI project (generated by `make setup-aws`).
+
 Edit `.env` — fill in Section 1 only (all other sections are auto-populated by `make` commands):
 
 ```bash
 PROJECT_NAME=MyProject
 AWS_REGION=us-east-1
-DASHBOARD_PASSWORD=yourpassword
 
 TWILIO_ACCOUNT_SID=ACxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 TWILIO_AUTH_TOKEN=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 TWILIO_PHONE_NUMBER=+1XXXXXXXXXX
+
+DASHBOARD_PASSWORD=yourpassword
 ```
 
 > **Note:** `PROJECT_NAME` must be letters and numbers only (no spaces, hyphens, or underscores). It's used as a prefix for all AWS and Twilio resources.
 
 ### Step 2: Run Setup
+
+> **Cloud9 users:** Refresh your session credentials before long-running commands:
+> ```bash
+> aws sts get-caller-identity
+> ```
+> If this fails, your session has expired. Open a new Cloud9 terminal to refresh.
 
 ```bash
 make setup
@@ -115,6 +179,23 @@ Agents
 
 > **Note:** All `make` commands are idempotent — safe to re-run if interrupted.
 
+**Verify AgentCore deployment:**
+```bash
+cd infra/YOUR_PROJECT_NAME/
+agentcore status
+cd ../..
+```
+
+Expected:
+```
+Agents
+  support_agent: Deployed - Runtime: READY
+Memories
+  shared: Deployed
+Gateways
+  gateway: Deployed (1 target)
+```
+
 ---
 
 ## Verify (~3 min)
@@ -150,6 +231,11 @@ Gateways
 ## Run (~7 min)
 
 ### Step 4: Start the Server
+
+> **Cloud9 users:** Refresh credentials if your session has been idle:
+> ```bash
+> aws sts get-caller-identity
+> ```
 
 ```bash
 make run-ngrok
@@ -240,71 +326,182 @@ make destroy-aws       # All AWS resources (auto-detects what was created)
 
 ## How It Works
 
-### Architecture
+For the complete architecture diagram, see the [main README](../../README.md#architecture).
 
-See the [Architecture Diagram](../../README.md#architecture) in the main README for the full system view.
+### Request Flow
 
-### Call Flow
+```mermaid
+sequenceDiagram
+    participant User
+    participant Twilio as Twilio Platform
+    participant TAC as TAC Server
+    participant AC as AgentCore Runtime
+    participant Mem as Twilio Conversation Orchestration/Memory
 
-When a caller dials your Twilio number:
-1. Twilio POSTs to your `/twiml` endpoint
-2. TAC server responds with TwiML containing a ConversationRelay WebSocket URL
-3. ConversationRelay (handles STT/TTS) connects to your `/ws` endpoint
-4. TAC server creates a SigV4-signed bidirectional WebSocket to AgentCore Runtime
-5. User utterances flow as `type=prompt` messages; agent tokens stream back for real-time TTS
+    Note over User,AC: Voice Call
+    User->>Twilio: Dials phone number
+    Twilio->>TAC: POST /twiml
+    TAC-->>Twilio: TwiML → ConversationRelay wss://.../ws
+    Twilio->>TAC: WSS /ws (bidirectional audio stream)
+    TAC->>Mem: Retrieve memory (profile_id)
+    Mem-->>TAC: Profile traits + observations + summaries
+    TAC->>AC: WSS SigV4 (session_id = profile_id)
+    AC-->>TAC: Streaming tokens
+    TAC-->>Twilio: Tokens → real-time TTS
+    Twilio-->>User: Voice response
 
-### SMS Flow
+    Note over User,AC: SMS
+    User->>Twilio: Sends SMS
+    Twilio->>TAC: POST /webhook (JSON via Orchestrator)
+    TAC->>Mem: Retrieve memory (profile_id)
+    Mem-->>TAC: Same profile context
+    TAC->>AC: HTTP /invocations (session_id = profile_id)
+    AC-->>TAC: Buffered response
+    TAC-->>User: SMS reply via Conversations API
+```
 
-SMS messages are captured by Twilio Conversation Orchestrator via capture rules. Maestro sends JSON webhooks to `/webhook`. The TAC server invokes AgentCore Runtime via HTTP (`/invocations`). Responses are sent back via Twilio's Conversations API.
+### 1. Connection — How Twilio Reaches Your Agent
 
-### Key Code: TAC Server
+When a customer calls your Twilio phone number, Twilio sends an HTTP POST to a `/twiml` endpoint you configure. This endpoint must be publicly accessible — Twilio's servers need to reach it over the internet.
 
-**Session affinity** — Same user across channels hits the same AgentCore microVM:
+Our TAC server (`tac_server/main.py`) exposes three endpoints:
+- **`/twiml`** — Returns TwiML instructing Twilio to start a ConversationRelay session
+- **`/ws`** — WebSocket endpoint where ConversationRelay connects for bidirectional audio streaming (STT/TTS handled by Twilio)
+- **`/webhook`** — Receives SMS and messaging events from Conversation Orchestrator
+
+We make these endpoints publicly accessible in three ways (choose one):
+- **`make run-ngrok`** — Runs the server locally, uses ngrok as a global reverse proxy (easiest for development)
+- **`make run-cloudfront`** — Deploys to ECS Fargate behind an ALB with Amazon CloudFront (no custom domain needed)
+- **`make run-custom-domain`** — Same as CloudFront but with your own domain via Route 53 + ACM certificates
+
+All three `make run-*` commands automatically configure Twilio's webhooks to point at the deployed domain — no manual Twilio Console steps needed.
+
+**For SMS:** Twilio's Conversation Orchestrator captures inbound messages based on your Conversation Configuration capture rules and sends them as JSON webhooks to your `/webhook` endpoint. The TAC SDK handles this routing transparently.
+
+### 2. Validation — Ensuring Requests Are Legitimate
+
+Every request from Twilio includes an `X-Twilio-Signature` header — an HMAC-SHA1 signature computed over the request URL and body using your Auth Token as the key. This prevents forged requests from triggering LLM invocations.
+
+The TAC SDK validates signatures automatically on all webhook routes (`/twiml`, `/webhook`, `/ws`). Behind CloudFront or an ALB, proxy headers (`X-Forwarded-Host`, `X-Forwarded-Proto`) can be incorrect, causing validation to fail. The `ALBForwardedHeadersMiddleware` (from `twilio-agent-connect-aws`) fixes these headers before validation runs:
+
 ```python
-# tac_server/main.py — session_id determines routing
+from tac_aws.server.middleware import ALBForwardedHeadersMiddleware
+server.app.add_middleware(ALBForwardedHeadersMiddleware, public_domain=PUBLIC_DOMAIN)
+```
+
+This single line ensures webhook validation works correctly across all deployment modes (ngrok, CloudFront, custom domain).
+
+### 3. AgentCore Runtime — One MicroVM Per Session
+
+Once a valid request arrives, the TAC server invokes Amazon Bedrock AgentCore Runtime. Each unique `session_id` creates a new **isolated microVM instance** — your agent code runs in its own sandboxed environment with a 15-minute idle timeout.
+
+**Dual-runtime pattern** — The TAC server uses two invocation paths, each optimized for its channel:
+
+| Channel | Runtime | Why |
+|---------|---------|-----|
+| **Voice** | WebSocket (bidirectional streaming) | Tokens stream as they're generated → real-time TTS. ~50ms perceived latency. Interrupts supported. |
+| **SMS** | HTTP (`/invocations`) | Buffered response. Reliability over speed — SMS doesn't need token streaming. |
+
+Voice demands low latency because the user is waiting in real-time — silence feels unnatural. SMS is asynchronous by nature — the user doesn't hear silence while waiting. The dual-runtime pattern optimizes for both without compromise.
+
+```python
+# Voice: WebSocket factory — creates a SigV4-signed persistent connection (pooled per session)
+async def create_websocket(context: ConversationSession):
+    ws_url, headers = agentcore_client.generate_ws_connection(
+        runtime_arn=AGENTCORE_RUNTIME_ARN,
+        session_id=context.profile_id or context.conversation_id,
+    )
+    return await websockets.connect(ws_url, extra_headers=headers)
+
+# SMS: HTTP invocation — buffered response via boto3
+def invoke_agent_http(context, user_message, memory_context):
+    return agentcore_http_client.invoke_agent_runtime(
+        agentRuntimeArn=AGENTCORE_RUNTIME_ARN,
+        runtimeSessionId=context.profile_id or context.conversation_id,
+        payload=json.dumps({"prompt": user_message, "channel": context.channel}).encode(),
+    )
+```
+
+The TAC connector routes automatically: voice messages go over WebSocket, SMS goes over HTTP. Both paths use the same `session_id` — so switching channels mid-conversation connects to the same agent instance.
+
+### 4. Session Pinning with Profile ID
+
+The `session_id` determines which microVM instance handles the request:
+
+```python
 session_id = context.profile_id or context.conversation_id
-ws_url, headers = agentcore_client.generate_ws_connection(
-    runtime_arn=AGENTCORE_RUNTIME_ARN,
-    session_id=session_id,
-)
 ```
 
-**Memory hydration** — Twilio Memory context formatted and injected each turn:
+**Why `profile_id`?** Twilio's Conversation Memory identifies callers by phone number and assigns a persistent `profile_id`. The same person calling or texting — regardless of channel — gets the same `profile_id`. This means:
+
+- **Same user, same microVM** — Voice call and SMS from the same phone number route to the same agent instance
+- **Cross-channel continuity** — Text the agent, verify your identity, change a seat. Then call — the agent already knows who you are
+- **Isolated sessions** — Different users never share an agent instance, even if they call simultaneously
+
+The fallback to `conversation_id` handles edge cases where profile lookup hasn't resolved yet (first message from an unknown number).
+
+### 5. Memory — Cross-Channel Context
+
+The TAC SDK retrieves memory from Twilio's Conversation Memory API based on the `memory_mode` configuration:
+
 ```python
-# TAC SDK retrieves memory via memory_mode="always" (options: "always", "never", "once")
-# MemoryPromptBuilder formats profile + observations + summaries
-# Injected into agent system prompt:
-agent.system_prompt = _build_system_prompt(channel, memory_context)
+voice_config=VoiceChannelConfig(memory_mode="always")
+sms_config=SMSChannelConfig(memory_mode="always")
 ```
 
-### Key Code: Agent (Strands SDK)
+`memory_mode` options:
+- `"always"` — Retrieve memory every turn (recommended for context-rich agents)
+- `"once"` — Retrieve memory at conversation start, cache for the session
+- `"never"` — Skip memory retrieval
 
-**Agent instantiation** with model, tools, and observability:
+**What's retrieved each turn:**
+- **Profile traits** — Name, loyalty status, preferences (e.g., "prefers window seats")
+- **Observations** — Facts extracted from past conversations (e.g., "allergic to peanuts")
+- **Summaries** — Condensed history of prior interactions
+
+The TAC SDK's MemoryPromptBuilder formats this into structured context and passes it to your agent. The agent injects it into its system prompt each turn — so the LLM always has the customer's full history available.
+
+**Memory grows automatically:** After each conversation, Twilio's Conversation Intelligence analyzes the transcript, extracts new observations, and writes them back to Conversation Memory. The next time that customer calls, the agent has richer context.
+
+### 6. Observability — Built-in with AgentCore
+
+Amazon Bedrock AgentCore provides production observability out of the box:
+
+- **Structured logs** — Agent turn start/complete, tool calls, model invocations (CloudWatch Logs)
+- **Distributed traces** — End-to-end request tracing with OpenTelemetry (CloudWatch GenAI Dashboard)
+- **Metrics** — TTFT (Time To First Token), token usage, latency distributions
+
+On the Twilio side, Conversation Intelligence provides:
+- **Real-time sentiment** — Positive/negative/neutral detected during the call
+- **Post-call summaries** — Automated conversation summaries written to Memory
+
+Access observability via the demo dashboard's **AWS Infrastructure** tab, which shows color-coded CloudWatch logs with Turn Start/Complete timing, TTFT, and Bedrock invocation metadata.
+
+### 7. Tool Calls — Local and Gateway
+
+The agent has two types of tools:
+
+**Local tools** — Defined with `@tool` decorator, run inside the agent's microVM with direct DynamoDB access:
 ```python
-# agents/support_agent/main.py
-model = BedrockModel(
-    model_id="us.anthropic.claude-haiku-4-5-20251001-v1:0",
-    region_name=os.environ.get("AWS_REGION", "us-east-1"),
-)
-agent = Agent(
-    model=model, system_prompt=SYSTEM_PROMPT, tools=tools,
-    trace_attributes={"agent.name": "support_agent", "project": PROJECT_NAME},
-)
+@tool
+def lookup_reservation(confirmation_code: str) -> dict:
+    """Look up a reservation by confirmation code."""
+    response = table.get_item(Key={"confirmation_code": confirmation_code})
+    return response.get("Item", {})
 ```
 
-**Bidirectional streaming** — Tokens sent as they arrive for low-latency TTS:
-```python
-async for event in agent.stream_async(user_text):
-    if "data" in event:
-        await websocket.send_json({"type": "text", "token": event["data"], "last": False})
-```
-
-**Gateway tools** — Governed Lambda calls via MCP:
+**AgentCore Gateway tools** — Governed Lambda calls via MCP (Model Context Protocol). The Gateway provides IAM policy enforcement, audit trails, and shared tool access across agents:
 ```python
 _mcp_client = MCPClient(lambda: streamablehttp_client(gateway_url))
 _mcp_client.start()
-tools.extend(_mcp_client.list_tools_sync())
+tools.extend(_mcp_client.list_tools_sync())  # Adds check_refund_eligibility
 ```
+
+**When to use which:**
+| Type | Use Case | Example |
+|------|----------|---------|
+| **Local tools** | Agent-specific, fast, direct data access | `lookup_reservation`, `change_seat` |
+| **Gateway tools** | Governed logic, audit trail, shared across agents | `check_refund_eligibility` |
 
 ### AgentCore CLI
 
